@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "system";  // before anything is drawn</script>
+<title>Picture Minute</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>Picture Minute <small id="version"></small></h1>
+  <div class="controls">
+    <button type="button" id="zipBtn" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+      Download all
+    </button>
+    <button type="button" id="albumBtn" disabled>Album</button>
+    <button type="button" id="helpBtn">Help</button>
+    <button type="button" id="settingsBtn">Settings</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="drop" id="drop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>
+    <h2>Drop photos here</h2>
+    <p>Phone photos of old prints are cropped, straightened, turned upright and their colours restored.
+      Faces are never altered unless you ask for it, and the original files stay untouched.</p>
+    <button class="primary" id="pickBtn" type="button">Choose photos</button>
+    <small>HEIC, JPG, PNG, TIFF – several at once</small>
+    <small class="private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Your photos stay on this computer. Nothing is uploaded to the internet.</span></small>
+    <input type="file" id="fileInput" multiple accept="image/*,.heic,.heif" hidden>
+  </div>
+
+  <p class="status" id="status" aria-live="polite"></p>
+  <div class="toolbar" id="toolbar" hidden>
+    <input type="search" id="search" autocomplete="off" aria-label="Search" placeholder="Name, caption or year">
+    <span id="found" role="status"></span>
+    <div class="seg" id="viewAll" role="group" aria-label="Show on all cards">
+      <button type="button" data-view="original">Original</button>
+      <button type="button" data-view="result">Enhanced</button>
+    </div>
+    <button type="button" id="chooseAll">Choose all</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>No photos yet. Drop some above.</p>
+</main>
+
+<div id="dock">
+  <div id="toast" hidden><span id="toastText" role="status"></span><button type="button" id="toastUndo">Undo</button></div>
+  <div id="progress" hidden>
+    <span id="progressText"></span>
+    <progress id="progressBar" aria-labelledby="progressText"></progress>
+    <button type="button" id="stop" title="The photo being processed is finished, the rest stays as it is">Stop</button>
+  </div>
+  <div id="batch" role="region" aria-labelledby="batchCount" hidden>
+    <div><strong id="batchCount" aria-live="polite"></strong> <span id="batchNote"></span></div>
+    <button type="button" id="chooseNone">Choose none</button>
+    <div class="actions">
+      <button type="button" data-act="step" title="Go through these photos in the large view">One by one</button>
+      <button type="button" data-act="crop" title="Look for the frame again, instead of the corners set by hand">Detect frame</button>
+      <button type="button" data-act="faces" title="Make blurry faces sharp">Faces</button>
+      <button type="button" data-act="colour" title="Colourise black-and-white photos">Colour</button>
+      <button type="button" data-act="tone" title="Brightness, warmth and contrast">Adjust</button>
+      <button type="button" data-act="date" title="Give them the same date">Date</button>
+      <button type="button" data-act="redo" title="Process again, keeping your saved edits">Redo</button>
+      <button type="button" data-act="undo" title="Undo all your edits and go back to automatic">Undo all</button>
+      <button type="button" data-act="down" title="Download">Download</button>
+      <button type="button" data-act="bin" title="Delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="album" aria-labelledby="albumTitle">
+  <div class="viewer-bar">
+    <strong id="albumTitle">Photo album</strong>
+    <div class="controls">
+      <span id="albumCount" aria-live="polite"></span>
+      <button type="button" id="coverBtn">Cover</button>
+      <button type="button" id="albumClose">Close</button>
+    </div>
+  </div>
+  <div class="album-stage">
+    <button type="button" id="albumPrev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div class="book" id="book"><div id="bookLeft"></div><div id="bookRight"></div><div id="leaf" hidden><div></div><div></div></div></div>
+    <button type="button" id="albumNext" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+</dialog>
+
+<dialog id="viewer" aria-labelledby="viewerName">
+  <div class="viewer-bar">
+    <strong id="viewerName"></strong>
+    <div class="controls">
+      <div class="controls" id="viewerSteps">
+        <button type="button" id="viewerPrev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+        <span id="viewerCount" aria-live="polite"></span>
+        <button type="button" id="viewerNext" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <button type="button" id="viewerClose" aria-label="Close">Close</button>
+    </div>
+  </div>
+  <div id="viewerBody">
+    <div>
+      <div class="crop-area" id="compare">
+        <div class="compare-stage">
+          <img id="compareRes" alt="Enhanced photo"><img id="compareOrig" alt="">
+          <span id="compareNote" aria-live="polite"></span><span>Enhanced</span>
+          <input type="range" id="compareAt" min="0" max="100" step="any" aria-label="How much of the original to show">
+        </div>
+      </div>
+      <figure id="viewerAlone"><img id="viewerRes" alt="Enhanced photo" draggable="false"></figure>
+      <div class="crop-area" id="cropArea" hidden>
+        <div class="crop-stage" id="cropStage">
+          <img id="cropImg" alt="Original photo" draggable="false">
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path/><polygon/></svg>
+          <button type="button" aria-label="Top left corner"></button>
+          <button type="button" aria-label="Top right corner"></button>
+          <button type="button" aria-label="Bottom right corner"></button>
+          <button type="button" aria-label="Bottom left corner"></button>
+        </div>
+      </div>
+      <div class="crop-area" id="eraseArea" hidden>
+        <div class="erase-stage" id="eraseStage" tabindex="0" role="application" aria-label="Photo to paint on" aria-describedby="eraseHelp"><img id="eraseImg" alt="Enhanced photo" draggable="false"><canvas></canvas><span hidden></span></div>
+      </div>
+      <div id="viewerWork"></div>
+    </div>
+    <div id="viewerSide">
+      <div id="viewerFacts" hidden></div>
+      <form id="captionForm">
+        <input id="caption" maxlength="200" autocomplete="off" aria-label="Caption" placeholder="Who is in it, where?">
+        <input id="takenText" maxlength="20" autocomplete="off" aria-label="Year or date" placeholder="Year, e.g. 1974" title="A guess is fine too, and the year is enough.">
+        <button hidden></button><!-- with two fields, Enter needs a submit button -->
+        <span id="captionNote" aria-live="polite"></span>
+      </form>
+      <div id="viewerTools"></div>
+      <div id="cropPanel" class="panel" role="group" aria-labelledby="cropTitle" hidden>
+        <div class="viewer-bar">
+          <div class="heading">
+            <strong id="cropTitle">Crop</strong>
+            <button type="button" class="how" data-help="helpCrop" aria-label="How it works" title="How it works">i</button>
+          </div>
+          <div class="controls">
+            <button type="button" class="primary" id="cropSave">Crop</button>
+            <button type="button" id="cropCancel">Cancel</button>
+          </div>
+        </div>
+        <button type="button" id="cropAuto">Detect frame</button>
+        <p class="crop-help" id="cropHelp" aria-live="polite"></p>
+      </div>
+      <div id="erasePanel" class="panel" role="group" aria-labelledby="eraseTitle" hidden>
+        <div class="viewer-bar">
+          <div class="heading">
+            <strong id="eraseTitle"></strong>
+            <button type="button" class="how" id="eraseHow" aria-label="How it works" title="How it works">i</button>
+          </div>
+          <div class="controls">
+            <button type="button" class="primary" id="eraseSave">Erase</button>
+            <button type="button" id="eraseCancel">Cancel</button>
+          </div>
+        </div>
+        <label class="strength">Brush <input type="range" id="eraseSize" min="0.5" max="10" step="0.1" value="2.5"></label>
+        <div class="controls">
+          <button type="button" id="eraseUndo">Undo</button>
+          <button type="button" id="eraseUnmark" aria-pressed="false" title="Touch a mark to remove it">Unmark</button>
+        </div>
+        <p class="crop-help" id="eraseHelp" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="viewer-bar">
+    <strong id="settingsTitle">Settings</strong>
+    <button type="button" id="settingsClose">Close</button>
+  </div>
+  <div class="settings">
+    <p id="settingsError" class="err" role="alert"></p>
+    <h2 id="languageTitle">Language</h2>
+    <select id="language" aria-labelledby="languageTitle" translate="no"></select>
+    <h2 id="themeTitle">Appearance</h2>
+    <select id="theme" aria-labelledby="themeTitle">
+      <option value="system">Same as the system</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+    <h2 id="cardToolsTitle">Tools on the cards</h2>
+    <p>Choose up to four. The others are under More.</p>
+    <div id="cardTools" role="group" aria-labelledby="cardToolsTitle">
+      <label class="check"><input type="checkbox" value="left"> Rotate left</label>
+      <label class="check"><input type="checkbox" value="right"> Rotate right</label>
+      <label class="check"><input type="checkbox" value="crop"> Crop</label>
+      <label class="check"><input type="checkbox" value="erase"> Erase</label>
+      <label class="check"><input type="checkbox" value="scratches"> Scratches</label>
+      <label class="check"><input type="checkbox" value="faces"> Faces</label>
+      <label class="check"><input type="checkbox" value="colour"> Colour</label>
+      <label class="check"><input type="checkbox" value="tone"> Adjust</label>
+      <label class="check"><input type="checkbox" value="redo"> Redo</label>
+      <label class="check"><input type="checkbox" value="down"> Download</label>
+      <label class="check"><input type="checkbox" value="delete"> Delete</label>
+    </div>
+    <h2>Photos on this computer</h2>
+    <p>They stay in this folder until you delete them, even if you close the browser: <span id="photosPath" translate="no"></span></p>
+    <div id="photoRows"></div>
+    <label class="check"><input type="checkbox" id="askDelete"> Ask before deleting photos</label>
+    <h2>Colourising <button type="button" class="how" data-help="helpColour" aria-label="How it works" title="How it works">i</button></h2>
+    <p>Runs on this computer. The download happens once.</p>
+    <div id="colourModels"></div>
+    <h2>Tools</h2>
+    <p>Optional and free. They run on this computer too.</p>
+    <div id="toolModels"></div>
+    <h2>Storage</h2>
+    <p>The folder of the downloaded models. If you change it, they are moved there. <span id="folderFree"></span></p>
+    <form id="folderForm" class="controls">
+      <input id="folderPath" aria-label="Folder of the models" spellcheck="false" autocomplete="off">
+      <button id="folderMove">Move</button>
+      <button type="button" id="folderDefault">Use default</button>
+    </form>
+    <div id="downloadBox" hidden>
+      <progress id="downloadBar" aria-labelledby="downloadLabel"></progress>
+      <p><span id="downloadLabel" aria-live="polite"></span> <span id="downloadAmount"></span></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="viewer-bar">
+    <strong id="helpTitle">Help</strong>
+    <button type="button" id="helpClose">Close</button>
+  </div>
+  <div>
+    <div class="help-tabs" id="helpTabs">
+      <button type="button" data-part="helpRotate">Rotate</button>
+      <button type="button" data-part="helpCrop">Crop</button>
+      <button type="button" data-part="helpErase">Erase</button>
+      <button type="button" data-part="helpScratches">Scratches</button>
+      <button type="button" data-part="helpFaces">Faces</button>
+      <button type="button" data-part="helpColour">Colour</button>
+      <button type="button" data-part="helpTone">Adjust</button>
+      <button type="button" data-part="helpUndo">Undo</button>
+      <button type="button" data-part="helpDownload">Download</button>
+      <button type="button" data-part="helpTips">Tips</button>
+    </div>
+    <section id="helpRotate" hidden>
+      <div class="compare-stage">
+        <img src="/help/rotate-after.jpg" width="960" height="540" loading="lazy" alt="The same photo, lying on its side and upright"><img class="before" src="/help/rotate-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>The app turns a photo upright by itself if it finds faces in it. If a photo still lies on its side, press <b>Left</b> or <b>Right</b> to turn it by a quarter.</p>
+    </section>
+    <section id="helpCrop" hidden>
+      <div class="compare-stage">
+        <img src="/help/crop-after.jpg" width="960" height="540" loading="lazy" alt="The print on the album page, and cut out"><img class="before" src="/help/crop-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>The app finds the print on the album page, cuts it out, straightens it, turns it upright and restores its colours by itself.</p>
+      <p>If it found the wrong edges, press <b>Crop</b> and drag the four circles onto the corners of the print. <b>Detect frame</b> looks for the edges again.</p>
+    </section>
+    <section id="helpErase" hidden>
+      <div class="compare-stage">
+        <img src="/help/erase-after.jpg" width="960" height="540" loading="lazy" alt="The same photo, with a date stamp and without it"><img class="before" src="/help/erase-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>Paint over a date stamp, a stain or an album corner, a little beyond its edges, then press <b>Erase</b> to fill it in from its surroundings.</p>
+      <p>To paint more, or to take back some of it, open the eraser again: what you painted is still there.</p>
+      <p>Avoid faces, because what you paint over is made up. Leave it for last: other edits process the photo again, and with many spots that can take minutes.</p>
+    </section>
+    <section id="helpScratches" hidden>
+      <div class="compare-stage">
+        <img src="/help/scratches-after.jpg" width="960" height="540" loading="lazy" alt="The same photo, scratched and repaired"><img class="before" src="/help/scratches-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>The app looks for scratches, creases and dust, and marks them in red. Nothing changes until you press <b>Erase</b>.</p>
+      <p>Look through the marks first, because candles, table edges and highlights can look like scratches: turn on <b>Unmark</b> and touch what should stay. What was missed, you can paint over. Faces are not searched.</p>
+    </section>
+    <section id="helpFaces" hidden>
+      <div class="compare-stage">
+        <img src="/help/faces-after.jpg" width="960" height="540" loading="lazy" alt="The same face, blurry and sharpened"><img class="before" src="/help/faces-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>For faces that are small or out of focus. The program draws the missing detail itself: eyes, teeth or wrinkles may differ from the real ones. A face that is sharp already is better left alone.</p>
+      <p>The strength tells how much of the drawn face is mixed into the photo. Start at 50%, and lower it if somebody no longer looks like themselves.</p>
+    </section>
+    <section id="helpColour" hidden>
+      <div class="compare-stage">
+        <img src="/help/colour-after.jpg" width="960" height="540" loading="lazy" alt="The same photo, black-and-white and colourised"><img class="before" src="/help/colour-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p>The colours are guesses, because a black-and-white photo doesn't hold the real ones. Here one petrol pump became blue, though both were red. Skies, plants and skin are usually believable, clothes and cars can be anything.</p>
+      <p>Only the colour is added: faces and details stay as they are.</p>
+    </section>
+    <section id="helpTone" hidden>
+      <div class="compare-stage">
+        <img src="/help/tone-after.jpg" width="960" height="540" loading="lazy" alt="The same photo, dark and adjusted"><img class="before" src="/help/tone-before.jpg" loading="lazy" alt="">
+        <span>Before</span><span>After</span>
+        <input type="range" min="0" max="100" step="any" aria-label="How much of the original to show">
+      </div>
+      <p><b>Brightness</b> makes a dark photo lighter, or a pale one darker.</p>
+      <p><b>Warmth</b> moves the colours towards yellow, or towards blue if you lower it.</p>
+      <p><b>Contrast</b> makes the difference between light and dark larger. It helps faded photos, but too much hides the details in the shadows.</p>
+    </section>
+    <section id="helpUndo" hidden>
+      <ul>
+        <li>Your edits are on labels below the tools. A click on a label undoes only that edit.</li>
+        <li><b>Undo all</b> goes back to what the app did by itself. The caption and the year stay.</li>
+        <li><b>Redo</b> processes the photo again and keeps your edits. It is useful after a new version of the app, or if something went wrong.</li>
+        <li><b>Delete</b> can be taken back too: right away with Undo, later in Settings, until you delete the photo for good there.</li>
+      </ul>
+    </section>
+    <section id="helpDownload" hidden>
+      <ul>
+        <li><b>Download</b> saves one photo, <b>Download all</b> at the top of the page saves every finished one in a ZIP, in a folder for each year.</li>
+        <li>You can choose the format, the size, the quality and the file name. JPG in full size is good for almost everything.</li>
+        <li>The caption and the year are saved in the file too, so other photo apps can show them.</li>
+      </ul>
+    </section>
+    <section id="helpTips" hidden>
+      <ul>
+        <li>Photograph the print in daylight, without flash, with a little of the album page around it: the frame is easier to find and there is no glare.</li>
+        <li>A little Warmth in Adjust turns a black-and-white photo sepia, and makes a cold colour photo friendlier.</li>
+        <li>Photos from the same year can be dated together: tick them on their cards, then press Date in the bar at the bottom.</li>
+        <li>Write captions while someone still remembers who is in the photos. They are shown in the Album and saved in the downloaded file too.</li>
+        <li>In the Album, turn the pages with the arrow keys or by swiping. Photos with a date come in order, year by year.</li>
+        <li>Experiment freely: the original file never changes, and a click on a label below the tools undoes that edit.</li>
+      </ul>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="faces" aria-labelledby="facesTitle">
+  <div id="facesPanel" class="panel" role="group" aria-labelledby="facesTitle">
+  <div class="viewer-bar">
+    <div class="heading">
+      <strong id="facesTitle">Sharpen faces</strong>
+      <button type="button" class="how" data-help="helpFaces" aria-label="How it works" title="How it works">i</button>
+      <button type="button" id="facesRemove">Remove</button>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="facesSave">Apply</button>
+      <button type="button" id="facesCancel">Cancel</button>
+    </div>
+  </div>
+  <p class="crop-help">Blurry faces become sharp, but part of the detail is made up: people may look a little different
+    than they really did. A lower strength keeps more of the original face.</p>
+  <label class="strength"><span>Strength <output id="facesValue"></output></span>
+    <input type="range" id="facesStrength" aria-label="Strength" min="10" max="100" step="10"></label>
+  </div>
+</dialog>
+
+<dialog id="coverEdit" aria-labelledby="coverEditName">
+  <div class="viewer-bar">
+    <strong id="coverEditName">Cover</strong>
+    <div class="controls"><button type="button" id="coverClose">Close</button></div>
+  </div>
+  <div>
+    <label class="strength">Title
+      <input id="coverTitle" maxlength="40" autocomplete="off" placeholder="Photo album"></label>
+    <label class="strength">Colour of the cover
+      <select id="coverColour">
+        <option value="green">Green</option>
+        <option value="burgundy">Burgundy</option>
+        <option value="navy">Navy blue</option>
+        <option value="leather">Brown leather</option>
+      </select></label>
+  </div>
+</dialog>
+
+<div id="more" popover></div>
+
+<dialog id="confirm" aria-labelledby="confirmName" aria-describedby="confirmText">
+  <form method="dialog">
+    <strong id="confirmName"></strong>
+    <p id="confirmText">You can bring it back with Undo right away, or later in Settings.</p>
+    <label class="check"><input type="checkbox" id="confirmNever"> Don't ask again <small>(can be changed in Settings)</small></label>
+    <div class="controls">
+      <button class="danger" id="confirmYes" value="yes">Delete</button>
+      <button>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="date" aria-labelledby="dateName">
+  <form id="dateForm">
+    <div class="viewer-bar">
+      <strong id="dateName"></strong>
+      <div class="controls">
+        <button class="primary" id="dateSave">Save</button>
+        <button type="button" id="dateCancel">Cancel</button>
+      </div>
+    </div>
+    <p class="crop-help" id="dateHelp">Photo albums sort by this date. The year is enough: 1974, 1974-06 or 1974-06-15.</p>
+    <label class="strength">When was it taken?
+      <input id="dateText" required maxlength="20" autocomplete="off" aria-describedby="dateHelp dateError"></label>
+    <p class="crop-help err" id="dateError" role="alert"></p>
+  </form>
+</dialog>
+
+<dialog id="save" aria-labelledby="saveName">
+  <form id="saveForm">
+    <div class="viewer-bar">
+      <strong id="saveName"></strong>
+      <div class="controls">
+        <button class="primary" id="saveStart">Download</button>
+        <button type="button" id="saveCancel">Cancel</button>
+      </div>
+    </div>
+    <div class="settings">
+      <h2 id="formatTitle">Format</h2>
+      <div class="rows" role="radiogroup" aria-labelledby="formatTitle">
+        <div class="model-row"><label><input type="radio" name="format" value="jpg"><span><span translate="no">JPG</span><small>Opens everywhere. The best choice for most photos.</small></span></label></div>
+        <div class="model-row"><label><input type="radio" name="format" value="png"><span><span translate="no">PNG</span><small>Loses nothing when it is edited and saved again, but it is about four times larger.</small></span></label></div>
+        <div class="model-row"><label><input type="radio" name="format" value="webp"><span><span translate="no">WebP</span><small>Smaller than JPG, but some older programs can't open it.</small></span></label></div>
+      </div>
+      <h2 id="sizeTitle">Size</h2>
+      <div class="controls">
+        <select name="size" id="saveSize" aria-labelledby="sizeTitle">
+          <option value="0">Full size, for printing</option>
+          <option value="3840">Up to 3840 pixels, for large screens</option>
+          <option value="1920">Up to 1920 pixels, for sending</option>
+          <option value="custom">Another size…</option>
+        </select>
+        <label id="customSize">Longest side <input type="number" name="custom" min="100" max="20000" value="2560" required> pixels</label>
+      </div>
+      <label class="strength" id="saveQuality"><span>Quality <output></output></span>
+        <input type="range" name="quality" aria-label="Quality" min="50" max="95" step="5"></label>
+      <h2 id="namesTitle">File name</h2>
+      <select name="names" id="saveNames" aria-labelledby="namesTitle">
+        <option value="original">The original name</option>
+        <option value="facts">Date and caption</option>
+      </select>
+      <p id="saveFacts" aria-live="polite"></p>
+      <p>The finished photo in the app stays in full size, so you can download it again in another way.</p>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="tone" aria-labelledby="toneName">
+  <div id="tonePanel" class="panel" role="group" aria-labelledby="toneName">
+  <div class="viewer-bar">
+    <div class="heading">
+      <strong id="toneName"></strong>
+      <button type="button" class="how" data-help="helpTone" aria-label="How it works" title="How it works">i</button>
+      <button type="button" id="toneReset">Reset</button>
+    </div>
+    <div class="controls">
+      <button type="button" class="primary" id="toneSave">Apply</button>
+      <button type="button" id="toneCancel">Cancel</button>
+    </div>
+  </div>
+  <div class="tone-sliders">
+    <label class="strength"><span>Brightness <output></output></span><input type="range" aria-label="Brightness" min="-100" max="100" step="5"></label>
+    <label class="strength"><span>Warmth <output></output></span><input type="range" aria-label="Warmth" min="-100" max="100" step="5"></label>
+    <label class="strength"><span>Contrast <output></output></span><input type="range" aria-label="Contrast" min="-100" max="100" step="5"></label>
+  </div>
+  </div>
+  <div class="crop-area">
+    <img id="toneImg" alt="Preview of the adjusted photo">
+  </div>
+</dialog>
+
+<svg id="filters" width="0" height="0" aria-hidden="true"><filter id="toneFilter" color-interpolation-filters="sRGB"><feComponentTransfer>
+  <feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer></filter></svg>
+
+<script src="/languages.js"></script>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

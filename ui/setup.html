@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picture Minute – setup</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --surface: #fff;
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --line: rgb(0 0 0 / .1);
+    --fill: rgb(120 120 128 / .14);
+    --fill-hover: rgb(120 120 128 / .22);
+    --accent: #0071e3;
+    --accent-ink: #fff;
+    --err: #d70015;
+    --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .06);
+    --spring: cubic-bezier(.32, .72, 0, 1);  /* fast start, long settle, no overshoot */
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000;
+      --surface: #1c1c1e;
+      --ink: #f5f5f7;
+      --muted: #a1a1a6;
+      --line: rgb(255 255 255 / .14);
+      --fill: rgb(120 120 128 / .32);
+      --fill-hover: rgb(120 120 128 / .44);
+      --err: #ff6961;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  @media (prefers-contrast: more) {
+    :root { --muted: var(--ink); --line: currentColor; }
+    button, .btn { box-shadow: inset 0 0 0 1px currentColor; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: .9375rem/1.47 -apple-system, system-ui, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, .btn {
+    font: inherit; font-weight: 500; color: inherit; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 6px 16px; min-height: 36px;
+    border: 0; border-radius: 99px;
+    background: var(--fill); text-decoration: none; touch-action: manipulation;
+    transition: background-color .2s, transform .3s var(--spring);
+  }
+  button:hover, .btn:hover { background: var(--fill-hover); }
+  button:active, .btn:active { transform: scale(.96); transition-duration: .1s; }
+  button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px;
+  }
+  button:disabled { opacity: .4; cursor: default; transform: none; }
+  .primary { background: var(--accent); color: var(--accent-ink); }
+  .primary:hover { background: color-mix(in srgb, var(--accent) 90%, #000); }
+  main { max-width: 600px; margin: 0 auto; padding: clamp(40px, 12vh, 120px) 20px 40px; }
+  h1 {
+    margin: 0 0 12px; text-align: center; font-size: clamp(2rem, 6vw, 2.75rem); font-weight: 600;
+    line-height: 1.08; letter-spacing: -.022em; text-wrap: balance;
+  }
+  p { margin: 0 0 16px; color: var(--muted); text-wrap: pretty; }
+  h1 + p { margin: 0 auto 32px; max-width: 44ch; text-align: center; font-size: 1.0625rem; }
+  .card { background: var(--surface); border-radius: 24px; box-shadow: var(--shadow); padding: 8px 24px 24px; }
+  .part { display: grid; grid-template-columns: 20px 1fr; gap: 2px 14px; padding: 16px 0; }
+  .part + .part { border-top: 1px solid var(--line); }
+  .part strong { font-weight: 600; }
+  .part input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+  .part small { grid-column: 2; color: var(--muted); font-size: .8125rem; }
+  progress { width: 100%; height: 8px; }
+  .status { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 16px; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .error { color: var(--err); overflow-wrap: anywhere; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .buttons button { flex: 1 1 auto; min-height: 44px; font-size: 1.0625rem; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    button { transition-property: background-color; }
+    button:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Welcome to Picture Minute</h1>
+  <p>A one-time setup. Everything is installed into the app's own folder, and your photos stay on this computer.</p>
+  <div class="card">
+    <label class="part">
+      <input type="checkbox" checked disabled>
+      <strong>Photo tools</strong>
+      <small>Needed for cropping, rotating and restoring colours. About 100 MB.</small>
+    </label>
+    <label class="part" id="colourPart">
+      <input type="checkbox" id="colour" checked>
+      <strong>Colourising model</strong>
+      <small>Optional, adds colour to black-and-white photos. <span id="colourSize"></span>
+        You can also download it later in Settings.</small>
+    </label>
+    <div id="working" hidden>
+      <progress id="bar" aria-labelledby="label"></progress>
+      <div class="status"><span id="label" aria-live="polite"></span><span id="amount"></span></div>
+    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <div class="buttons">
+      <button type="button" class="primary" id="install">Install</button>
+      <button type="button" id="skip" hidden>Continue without the colourising model</button>
+    </div>
+  </div>
+</main>
+<script src="/languages.js"></script>
+<script src="/i18n.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const mb = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function showError(text) {
+  $("error").textContent = t(text);
+  $("error").hidden = !text;
+}
+
+async function post(url) {
+  const response = await fetch(url, { method: "POST" });
+  if (!response.ok) throw new Error((await response.json()).error);
+}
+
+async function openApp() {
+  $("working").hidden = false;
+  $("install").hidden = $("skip").hidden = true;
+  showError("");
+  $("bar").removeAttribute("value");
+  $("label").textContent = t("Starting the app…");
+  $("amount").textContent = "";
+  await post("/api/finish");
+  for (;;) {  // the app takes over this address within a few seconds
+    await sleep(500);
+    try { if ((await fetch("/api/items")).ok) return location.replace("/"); } catch {}
+  }
+}
+
+function show({ progress, ready, colour }) {
+  const working = progress.state === "working";
+  $("colourPart").hidden = colour.installed;
+  $("colourSize").textContent = `${mb(colour.size)}.`;
+  $("colour").disabled = working;
+  $("working").hidden = !working;
+  $("install").hidden = working;
+  $("skip").hidden = working || !ready;
+  if (progress.state === "error") {
+    showError(progress.error);
+    $("install").textContent = t("Try again");
+  }
+  if (!working) return;
+  $("label").textContent = t(progress.label);
+  $("amount").textContent = progress.total ? t(`${mb(progress.done)} of ${mb(progress.total)}`) : "";
+  if (progress.total) { $("bar").max = progress.total; $("bar").value = progress.done; }
+  else $("bar").removeAttribute("value");
+}
+
+async function follow() {
+  try {
+    for (;;) {
+      const status = await (await fetch("/api/setup")).json();
+      show(status);
+      if (status.progress.state === "done") return await openApp();
+      if (status.progress.state !== "working") return;
+      await sleep(400);
+    }
+  } catch {
+    showError("The app is not running any more. Start it again, then reload this page.");
+  }
+}
+
+$("install").addEventListener("click", async () => {
+  showError("");
+  try {
+    await post(`/api/setup?colour=${$("colour").checked ? 1 : 0}`);
+    follow();
+  } catch (err) { showError(err.message); }
+});
+$("skip").addEventListener("click", () => openApp().catch((err) => showError(err.message)));
+follow();
+</script>
+</body>
+</html>

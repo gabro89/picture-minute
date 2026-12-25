@@ -1,0 +1,21 @@
+# photos and everything made from them
+/photos/
+/original-pictures/
+/enhanced/
+/.previews/
+
+# downloaded by the app
+/models/ddcolor_*
+/models/inpainting_lama*
+/models/gfpgan*
+/models/scratch_*
+/.venv/
+
+# this computer's own choices
+/settings.json
+/settings.tmp
+
+__pycache__/
+.pytest_cache/
+/test-results/
+.env

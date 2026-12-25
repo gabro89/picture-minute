@@ -1,0 +1,6 @@
+# below the next major version: that one may break the app
+opencv-python>=4.8,<6
+numpy<3
+pillow<14
+pillow-heif<2
+onnxruntime<2  # for the eraser and the faces: OpenCV can't run the eraser's model
