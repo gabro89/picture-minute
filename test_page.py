@@ -7,6 +7,7 @@
 import io
 import re
 import shutil
+import sys
 import threading
 import time
 import unicodedata
@@ -765,7 +766,7 @@ def test_search(shown):
     expect(card(shown, "new").locator(".info")).to_contain_text("cropped")
 
 
-def test_more_tools_on_a_card(shown):
+def test_more_tools_on_a_card(shown, browser_name):
     shown.set_viewport_size({"width": 1024, "height": 700})
     tops = "[...document.querySelectorAll('.card')[0].querySelectorAll('.actions button')].map((button) => button.offsetTop)"
     assert len(set(shown.evaluate(tops))) == 1  # one row
@@ -774,7 +775,8 @@ def test_more_tools_on_a_card(shown):
     expect(menu.get_by_role("button")).to_have_text(["Rotate left", "Erase", "Scratches", "Faces", "Redo", "Download", "Delete"])
     box = menu.bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 700 and box["x"] >= 0
-    shown.keyboard.press("Tab")  # from the button into the menu
+    # from the button into the menu; Safari on a Mac steps to buttons only with Option
+    shown.keyboard.press("Alt+Tab" if browser_name == "webkit" and sys.platform == "darwin" else "Tab")
     expect(menu.get_by_role("button", name="Rotate left")).to_be_focused()
     shown.keyboard.press("Escape")
     expect(menu).to_be_hidden()
