@@ -2,6 +2,22 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.0.0 – 2026-12-25
+
+**The first public version.** Picture Minute turns phone photos of old paper prints into clean, straight, colourful pictures. It is free, and everything runs on your own computer.
+
+- **By itself**, it crops the print out of the shot, turns it upright, restores faded colours and cleans the picture up gently. The original files are never changed.
+- **When you ask for it**, it erases stains and scratches, colourises black-and-white photos, sharpens blurry faces, and adjusts brightness, warmth and contrast. Every edit can be undone.
+- **For the whole family**: captions and years, a photo album to turn the pages of, and download as JPG, PNG or WebP, one by one or all in a ZIP.
+- **Private**: no account, no tracking and no cloud service. Your photos never leave your computer.
+- In English, German, French, Spanish and Hungarian, on Windows, macOS and Linux.
+
+You need Python 3.11 to 3.14. Download **Source code (zip)** below, unpack it, and double-click `start.bat` on Windows or `start.command` on macOS; on Linux run `./start.command`. The [README](https://github.com/gabro89/picture-minute#installation) has the details, and the [guide](https://github.com/gabro89/picture-minute/blob/main/docs/guide.md) explains every tool.
+
+The models for erasing, colourising and faces are optional downloads in Settings. Parts of the one for faces are for non-commercial use only.
+
+Compared with 1.30.0 nothing changes in how the app works.
+
 ## 1.30.0 – 2026-12-25
 
 - **Choose which tools are on the cards**, up to four of them, in Settings. The others are under **More**.

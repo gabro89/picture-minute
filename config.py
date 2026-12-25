@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
-VERSION = "1.30.0"  # a new one needs a section in CHANGELOG.md; pushing it to main publishes the release
+VERSION = "2.0.0"  # a new one needs a section in CHANGELOG.md; pushing it to main publishes the release
 
 ROOT = Path(__file__).resolve().parent
 MODELS = ROOT / "models"  # the default folder; the face detection model always stays here
