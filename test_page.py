@@ -367,7 +367,8 @@ def test_nothing_changed_nothing_processed(shown, monkeypatch):
 def test_done_photos_have_their_own_tab(shown):
     cards, (todo, ready) = shown.locator(".card:visible"), (shown.locator(f"#tabs [data-tab={name}]") for name in ("todo", "ready"))
     expect(todo).to_have_text("To do 3")
-    in_menu(card(shown), "Done").click()
+    with shown.expect_response("**/api/ready?*"):  # saved: wait_for_function does not wait for a promise
+        in_menu(card(shown), "Done").click()
     expect(cards).to_have_count(2)
     expect(ready).to_have_text("Done 1")
     expect(todo).to_be_focused()
@@ -375,18 +376,18 @@ def test_done_photos_have_their_own_tab(shown):
     expect(shown.locator("#batchCount")).to_have_text("2 photos chosen")  # not the done one
     tick(shown, "bela")
     card(shown, "cili").locator(".choose input").uncheck()
-    batch(shown, "Done").click()
+    with shown.expect_response("**/api/ready?*"):
+        batch(shown, "Done").click()
     expect(shown.locator("#batch")).to_be_hidden()
     expect(ready).to_have_text("Done 2")
-    shown.wait_for_function("fetch('/api/items').then((r) => r.json()).then(({ items }) => items.filter((item) => item.edits.ready).length === 2)")
     shown.reload()
     expect(cards).to_have_count(1)
     ready.click()
     expect(cards).to_have_count(2)
     shown.locator("#chooseAll").click()
-    batch(shown, "Not done").click()
+    with shown.expect_response("**/api/ready?*"):
+        batch(shown, "Not done").click()
     expect(todo).to_have_text("To do 3")
-    shown.wait_for_function("fetch('/api/items').then((r) => r.json()).then(({ items }) => !items.some((item) => item.edits.ready))")
     # new photos are shown, whichever tab is open
     shown.set_input_files("#fileInput", {"name": "new.png", "mimeType": "image/png", "buffer": cv2.imencode(".png", print_on_page(5))[1].tobytes()})
     expect(todo).to_have_attribute("aria-pressed", "true")
@@ -530,6 +531,9 @@ def test_caption_and_year(shown):
     people.fill("Anna,  Őrsi Ödön, Anna")
     people.press("Enter")
     expect(people).to_have_value("Anna, Őrsi Ödön")
+    shown.locator("#story").fill("  Első   sor\nmásodik ")
+    shown.locator("#story").blur()
+    expect(shown.locator("#story")).to_have_value("Első sor\nmásodik")
     shown.keyboard.press("Escape")
     expect(card(shown).locator(".caption")).to_have_text("Őrsi <b>Anna</b> & co")  # as text, not as a tag
     expect(card(shown).locator(".taken")).to_have_text("1974-06")

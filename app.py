@@ -358,7 +358,7 @@ def run_enhance(original: Path, query: dict | None = None,
     with processing_lock:
         edits = photos.load_edits(original)
         if query.get("auto") == "1":  # these are facts about the photo, not corrections
-            edits = {key: edits[key] for key in ("date", "caption", "people", "ready") if key in edits}
+            edits = {key: edits[key] for key in ("date", "caption", "people", "story", "ready") if key in edits}
         edits.pop(query.get("undo"), None)
         if corners is not None:
             edits["corners"] = corners.tolist()
@@ -402,7 +402,7 @@ def rotate_result(stem: str, degrees: int) -> dict:
 
 
 def set_fact(stem: str, key: str, value: str | list[str]) -> dict:
-    """key: date, caption or people; an empty value removes it."""
+    """key: date, caption, people or story; an empty value removes it."""
     path, original = result_by_stem(stem), original_by_stem(stem)
     with processing_lock:
         edits = photos.load_edits(original)
@@ -553,6 +553,11 @@ class Handler(LocalHandler):
                 if len(caption) > 200:
                     raise ValueError("the caption is too long")
                 self.send_json(set_fact(query.get("stem", ""), "caption", caption))
+            elif path == "/api/story":
+                story = "\n".join(" ".join(line.split()) for line in query.get("text", "").splitlines()).strip()
+                if len(story) > 2000:
+                    raise ValueError("the story is too long")
+                self.send_json(set_fact(query.get("stem", ""), "story", story))
             elif path == "/api/people":
                 self.send_json(set_fact(query.get("stem", ""), "people", people_from(query.get("names", ""))))
             elif path == "/api/delete":

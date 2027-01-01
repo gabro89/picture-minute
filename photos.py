@@ -51,7 +51,7 @@ def load_image(path: Path) -> np.ndarray:
 
 
 def photo_exif(path: Path) -> Image.Exif:
-    """The caption and the date fields only: orientation would be wrong now, and GPS should not spread.
+    """The caption with the story below it, and the date fields only: orientation would be wrong now, and GPS should not spread.
     The date the user gave replaces when it was taken; when it was digitised stays the phone's."""
     source, dates = Image.open(path, formats=FORMATS).getexif(), Image.Exif()
     if 0x0132 in source:  # DateTime
@@ -60,8 +60,8 @@ def photo_exif(path: Path) -> Image.Exif:
     dates[0x8769] = {tag: value for tag, value in source.get_ifd(0x8769).items()
                      if tag in (0x9003, 0x9004, 0x9010, 0x9011, 0x9012)}
     edits = load_edits(path)
-    if caption := edits.get("caption"):
-        dates[0x010E] = caption.encode()  # ImageDescription; as text, Pillow would turn ő into ?
+    if text := "\n".join(filter(None, (edits.get("caption"), edits.get("story")))):
+        dates[0x010E] = text.encode()  # ImageDescription; as text, Pillow would turn ő into ?
     if taken := edits.get("date"):
         year, month, day = (taken.split("-") + ["01", "01"])[:3]  # EXIF has no way to say "some time in 1974"
         dates[0x8769][0x9003] = f"{year}:{month}:{day} 12:00:00"
@@ -147,7 +147,7 @@ def load_edits(photo: Path) -> dict:
     erase: brush strokes [{r, points}] as fractions of the original (r: of its width);
     faces: strength of the face sharpening, 0..1; tone: [brightness, warmth, contrast], each -100..100;
     date: when the photo was taken, "1974", "1974-06" or "1974-06-15"; caption: text;
-    people: names of who is in the photo;
+    people: names of who is in the photo; story: longer text, with line breaks;
     ready: the user needs nothing more done to it
     """
     path = edits_path(photo)

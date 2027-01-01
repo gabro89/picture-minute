@@ -401,6 +401,10 @@ with tempfile.TemporaryDirectory() as tmp:
         app.run_enhance(original, {"auto": "1"})
     for kind in downloads.TYPES:
         assert people_in(downloads.convert(app.RESULTS / "p.jpg", downloads.options_from({"format": kind, "size": "100"}))) == names * 2, kind
+    app.set_fact("p", "story", "Első sor\nmásodik <ő>")
+    app.run_enhance(original, {"auto": "1"})
+    assert f"{caption}\nElső sor\nmásodik <ő>".encode() in (app.RESULTS / "p.jpg").read_bytes()
+    app.set_fact("p", "story", "")
     app.set_fact("p", "people", [])
     assert people_in((app.RESULTS / "p.jpg").read_bytes()) == [] and "people" not in photos.load_edits(original)
     app.set_fact("p", "caption", "")

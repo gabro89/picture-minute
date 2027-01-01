@@ -2,6 +2,10 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.3.0 – 2027-01-01
+
+- **The story of a photo**: a field for longer text below the caption, the names and the year. It is saved in the picture file as well, under the caption, and the search looks in it.
+
 ## 2.2.0 – 2027-01-01
 
 - **Names of the people** have a field of their own beside the caption and the year. They are saved in the picture file too, where other photo apps find them as people and keywords, and the search looks in them.

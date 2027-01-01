@@ -264,6 +264,7 @@ dialog[open]::backdrop { opacity: 1; }
 #viewer.working #viewerBody > div:first-child > :not(#viewerWork) { opacity: .4; }
 #viewer #toast { position: absolute; left: 50%; bottom: 20px; z-index: 1; max-width: calc(100% - 32px); overflow: visible; transform: translateX(-50%); }
 #captionForm { display: grid; gap: 8px; }
+#story { resize: vertical; }
 /* from the album: the photo with its caption below it */
 .plain #viewerBody { grid-template-columns: minmax(0, 1fr); }
 .plain #viewerSide { justify-self: center; width: min(480px, 100%); padding: 0 20px 16px; }
@@ -284,6 +285,7 @@ dialog[open]::backdrop { opacity: 1; }
 .facts > span { min-width: 0; }
 .facts .taken { display: block; font-variant-numeric: tabular-nums; }
 .facts .missing, .facts .caption ~ .taken { color: var(--muted); }  /* what you gave stands out from the invitation to give it */
+.facts .story { display: block; margin-top: 8px; overflow-wrap: anywhere; white-space: pre-line; }
 .facts .caption, .facts .people { display: block; overflow-wrap: anywhere; }
 .toolbar .seg { position: static; }
 .compare-stage { --at: 50%; position: relative; user-select: none; }
@@ -402,7 +404,7 @@ dialog[open]::backdrop { opacity: 1; }
 .model-row small { display: block; color: var(--muted); font-size: .8125rem; }
 .model-row input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 #folderPath { flex: 1 1 260px; }
-#folderPath, #dateText, #coverTitle, #coverColour, #language, #theme, #save select, #customSize input, #caption, #people, #takenText, #search {
+#folderPath, #dateText, #coverTitle, #coverColour, #language, #theme, #save select, #customSize input, #caption, #people, #takenText, #story, #search {
   min-width: 0; min-height: 36px; padding: 6px 12px; font: inherit; color: inherit;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
 }

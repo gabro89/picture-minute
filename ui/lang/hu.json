@@ -170,6 +170,9 @@
     "Preview of the adjusted photo": "A beállított kép előnézete",
     "Caption": "Felirat",
     "Where was it, what happened?": "Hol készült, mi történt?",
+    "Story": "Történet",
+    "What is its story?": "Mi a története?",
+    "the story is too long": "túl hosszú a történet",
     "People": "Emberek",
     "Who is in it? Anna, Peter": "Kik vannak rajta? Anna, Péter",
     "Write a comma between the names.": "A nevek közé írj vesszőt.",
@@ -350,7 +353,7 @@
     "saves one photo,": "– egy képet ment, az",
     "at the top of the page saves every finished one in a ZIP, in a folder for each year.": "az oldal tetején minden kész képet egy ZIP-be tesz, évenként külön mappába.",
     "You can choose the format, the size, the quality and the file name. JPG in full size is good for almost everything.": "Választhatsz formátumot, méretet, minőséget és fájlnevet. A teljes méretű JPG szinte mindenre jó.",
-    "The caption, the names and the year are saved in the file too, so other photo apps can show them.": "A felirat, a nevek és az évszám a fájlba is bekerül, így más képnézők is meg tudják mutatni.",
+    "The caption, the names, the story and the year are saved in the file too, so other photo apps can show them.": "A felirat, a nevek, a történet és az évszám a fájlba is bekerül, így más képnézők is meg tudják mutatni.",
     "Experiment freely: the original file never changes, and a click on a label below the tools undoes that edit.": "Kísérletezz bátran: az eredeti fájl sosem változik, és az eszközök alatti címkére kattintva az a szerkesztés visszavonható."
   }
 }

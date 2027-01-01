@@ -170,6 +170,9 @@
     "Preview of the adjusted photo": "Aperçu de la photo ajustée",
     "Caption": "Légende",
     "Where was it, what happened?": "Où était-ce, que se passait-il ?",
+    "Story": "Histoire",
+    "What is its story?": "Quelle est son histoire ?",
+    "the story is too long": "l’histoire est trop longue",
     "People": "Personnes",
     "Who is in it? Anna, Peter": "Qui est-ce ? Anna, Peter",
     "Write a comma between the names.": "Mettez une virgule entre les noms.",
@@ -350,7 +353,7 @@
     "saves one photo,": "enregistre une photo,",
     "at the top of the page saves every finished one in a ZIP, in a folder for each year.": "en haut de la page, toutes celles qui sont prêtes dans un ZIP, avec un dossier par année.",
     "You can choose the format, the size, the quality and the file name. JPG in full size is good for almost everything.": "Vous pouvez choisir le format, la taille, la qualité et le nom du fichier. Le JPG en taille réelle convient à presque tout.",
-    "The caption, the names and the year are saved in the file too, so other photo apps can show them.": "La légende, les noms et l’année sont aussi enregistrés dans le fichier, pour que d’autres applications photo puissent les afficher.",
+    "The caption, the names, the story and the year are saved in the file too, so other photo apps can show them.": "La légende, les noms, l’histoire et l’année sont aussi enregistrés dans le fichier, pour que d’autres applications photo puissent les afficher.",
     "Experiment freely: the original file never changes, and a click on a label below the tools undoes that edit.": "Essayez sans crainte : le fichier d’origine ne change jamais, et un clic sur une étiquette sous les outils annule cette modification."
   }
 }

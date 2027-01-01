@@ -170,6 +170,9 @@
     "Preview of the adjusted photo": "Vorschau des angepassten Fotos",
     "Caption": "Bildunterschrift",
     "Where was it, what happened?": "Wo war das, was war los?",
+    "Story": "Geschichte",
+    "What is its story?": "Welche Geschichte gehört dazu?",
+    "the story is too long": "die Geschichte ist zu lang",
     "People": "Personen",
     "Who is in it? Anna, Peter": "Wer ist zu sehen? Anna, Peter",
     "Write a comma between the names.": "Setze ein Komma zwischen die Namen.",
@@ -350,7 +353,7 @@
     "saves one photo,": "speichert ein Foto,",
     "at the top of the page saves every finished one in a ZIP, in a folder for each year.": "oben auf der Seite alle fertigen in einem ZIP, mit einem Ordner für jedes Jahr.",
     "You can choose the format, the size, the quality and the file name. JPG in full size is good for almost everything.": "Format, Größe, Qualität und Dateiname sind wählbar. JPG in voller Größe passt fast immer.",
-    "The caption, the names and the year are saved in the file too, so other photo apps can show them.": "Bildtext, Namen und Jahr werden auch in der Datei gespeichert, sodass andere Foto-Apps sie zeigen können.",
+    "The caption, the names, the story and the year are saved in the file too, so other photo apps can show them.": "Bildtext, Namen, Geschichte und Jahr werden auch in der Datei gespeichert, sodass andere Foto-Apps sie zeigen können.",
     "Experiment freely: the original file never changes, and a click on a label below the tools undoes that edit.": "Probiere ruhig alles aus: Die Originaldatei ändert sich nie, und ein Klick auf ein Schildchen unter den Werkzeugen macht diese Bearbeitung rückgängig."
   }
 }
