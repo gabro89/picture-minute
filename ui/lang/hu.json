@@ -206,6 +206,8 @@
     "Photo to paint on": "A kép, amelyre festesz",
     "Move the brush with the arrow keys (hold Shift for bigger steps). Space starts painting, and stops it.": "A nyilakkal mozgathatod az ecsetet (Shifttel nagyobbat lép). A szóköz elkezdi a festést, és le is állítja.",
     "Paint over what should disappear, a little beyond its edges. Avoid faces: what you paint over is made up from its surroundings.": "Fesd át, aminek el kell tűnnie, kicsit a szélén túl is. Az arcokat kerüld: az átfestett részt a környezete alapján találja ki.",
+    "Repair": "Javítás",
+    "Looking for scratches…": "Karcok keresése…",
     "Looking for scratches. This takes several seconds.": "Karcok keresése. Ez néhány másodperc.",
     "{} spots marked. It can be wrong: turn on Unmark and touch what should stay. Faces are not searched. Erasing many spots can take a few minutes.": "{} folt megjelölve. Tévedhet: kapcsold be a Jelölés levétele gombot, és érintsd meg, aminek maradnia kell. Az arcokon nem keres. Sok folt törlése percekig is tarthat.",
     "No scratches found. You can still paint over what should disappear.": "Nem talált karcot. Amit el szeretnél tüntetni, kézzel is átfestheted.",

@@ -401,6 +401,7 @@ def test_erase(shown, monkeypatch):
     in_menu(card(shown), "Erase").click()
     stage, save = shown.locator("#eraseStage"), shown.locator("#eraseSave")
     expect(save).to_be_enabled()
+    expect(save).to_have_text("Erase")
     expect(shown.locator("#eraseUndo")).to_be_disabled()
 
     def paint():
@@ -439,12 +440,14 @@ def test_scratches(shown, monkeypatch):
     in_menu(card(shown), "Scratches").press("Enter")
     expect(shown.locator("#eraseTitle")).to_have_text("Scratches")
     expect(shown.locator("#eraseHelp")).to_contain_text("1 spots marked")
+    expect(shown.locator("#eraseSearch")).to_be_hidden()
+    expect(shown.locator("#eraseSave")).to_have_text("Repair")
     assert len(shown.evaluate("strokes")) == 1 and edits() == {}  # only marked
     with shown.expect_request("**/api/process?*") as request:
         shown.locator("#eraseSave").click()
     assert len(request.value.post_data_json["strokes"]) == 1
-    expect(shown.locator("#viewer")).to_be_hidden()
-    card(shown).locator(".photo").click()
+    expect(shown.locator("#viewer")).to_be_visible()  # it shows the progress, though it was opened from a card
+    expect(shown.locator("#viewerTools .err")).to_be_visible()  # the pretended model can't erase
     shown.locator("#viewerTools").get_by_role("button", name="Scratches").click()
     expect(shown.locator("#eraseSave")).to_be_enabled()
     shown.once("dialog", lambda dialog: dialog.accept())
@@ -1417,6 +1420,7 @@ def test_scratches_found_too_late_are_dropped(shown, monkeypatch):
     shown.evaluate("toolReady = { eraser: true, scratches: true }")
     in_menu(card(shown), "Scratches").click()
     expect(shown.locator("#eraseHelp")).to_contain_text("Looking for scratches")
+    expect(shown.locator("#eraseSearch")).to_be_visible()
     shown.locator("#eraseCancel").click()
     expect(shown.locator("#viewer")).to_be_hidden()
     in_menu(card(shown), "Erase").click()

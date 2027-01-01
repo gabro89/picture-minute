@@ -65,7 +65,7 @@ A card has four tools in one row, and **More** opens the others. [Settings](#set
 opens the part about it.
 
 **Crop**, **Erase**, **Scratches**, **Faces** and **Adjust** open the photo large, with their controls beside it. When you apply or cancel, you
-are back where you started: at the cards, or at the large photo with all its tools. Esc cancels too.
+are back where you started: at the cards, or at the large photo with all its tools. Only after erasing or repairing does the photo always stay open, and shows the progress. Esc cancels too.
 
 ### Rotate
 
@@ -94,7 +94,7 @@ The photo before and after:
 
 ### Scratches
 
-Marks scratches, creases and dust for you. Nothing is erased until you press **Erase**, so look through the marks first:
+Marks scratches, creases and dust for you. Nothing changes until you press **Repair**, so look through the marks first:
 it also takes things like candles, table edges and highlights for scratches. Turn on **Unmark** and touch the marks that should go. What was missed, you can paint over.
 Faces are not searched. Finding takes about 5 seconds per photo; erasing many spots can take a few minutes.
 

@@ -206,6 +206,8 @@
     "Photo to paint on": "Foto zum Übermalen",
     "Move the brush with the arrow keys (hold Shift for bigger steps). Space starts painting, and stops it.": "Bewege den Pinsel mit den Pfeiltasten (mit Umschalttaste in größeren Schritten). Die Leertaste beginnt das Malen und beendet es.",
     "Paint over what should disappear, a little beyond its edges. Avoid faces: what you paint over is made up from its surroundings.": "Übermale, was verschwinden soll, ein wenig über die Ränder hinaus. Meide Gesichter: Was du übermalst, wird aus der Umgebung ergänzt.",
+    "Repair": "Reparieren",
+    "Looking for scratches…": "Kratzer werden gesucht…",
     "Looking for scratches. This takes several seconds.": "Kratzer werden gesucht. Das dauert einige Sekunden.",
     "{} spots marked. It can be wrong: turn on Unmark and touch what should stay. Faces are not searched. Erasing many spots can take a few minutes.": "{} Stellen markiert. Die Suche kann sich irren: Schalte Markierung löschen ein und berühre, was bleiben soll. Gesichter werden nicht durchsucht. Viele Stellen zu radieren kann einige Minuten dauern.",
     "No scratches found. You can still paint over what should disappear.": "Keine Kratzer gefunden. Du kannst trotzdem übermalen, was verschwinden soll.",

@@ -206,6 +206,8 @@
     "Photo to paint on": "Foto sobre la que pintar",
     "Move the brush with the arrow keys (hold Shift for bigger steps). Space starts painting, and stops it.": "Mueve el pincel con las flechas del teclado (con Mayús, en pasos más grandes). La barra espaciadora empieza a pintar y también para.",
     "Paint over what should disappear, a little beyond its edges. Avoid faces: what you paint over is made up from its surroundings.": "Pinta sobre lo que deba desaparecer, un poco más allá de los bordes. Evita las caras: lo que pintas se rellena a partir de lo que hay alrededor.",
+    "Repair": "Reparar",
+    "Looking for scratches…": "Buscando arañazos…",
     "Looking for scratches. This takes several seconds.": "Buscando arañazos. Tarda unos segundos.",
     "{} spots marked. It can be wrong: turn on Unmark and touch what should stay. Faces are not searched. Erasing many spots can take a few minutes.": "{} zonas marcadas. Puede equivocarse: activa Quitar marcas y toca lo que deba quedarse. En las caras no se busca. Borrar muchas zonas puede tardar unos minutos.",
     "No scratches found. You can still paint over what should disappear.": "No se encontraron arañazos. Aun así, puedes pintar sobre lo que deba desaparecer.",

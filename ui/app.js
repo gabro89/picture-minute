@@ -1360,6 +1360,7 @@ async function openEraser(item, trigger, scratches = false) {
   eraseItem = item;
   eraseAct = scratches ? "scratches" : "erase";
   $("eraseTitle").textContent = t(scratches ? "Scratches" : "Erase");
+  $("eraseSave").textContent = t(scratches ? "Repair" : "Erase");
   $("eraseHow").dataset.help = scratches ? "helpScratches" : "helpErase";
   strokes = [];
   savedStrokes = "[]";
@@ -1367,6 +1368,7 @@ async function openEraser(item, trigger, scratches = false) {
   strokeHistory = [];
   brushAt = [.5, .5];
   setUnmarking(false);
+  $("eraseSearch").hidden = true;
   showImage($("eraseImg"), imgUrl("result", item));
   $("eraseSave").disabled = true;
   $("eraseHelp").textContent = t(ERASE_HELP);
@@ -1453,6 +1455,7 @@ $("eraseUnmark").addEventListener("click", () => setUnmarking(!unmarking));
 async function findScratches() {
   const item = eraseItem, opened = toolOpened, help = $("eraseHelp");
   help.textContent = t("Looking for scratches. This takes several seconds.");
+  $("eraseSearch").hidden = false;
   try {
     const response = await fetch(`/api/scratches?stem=${encodeURIComponent(item.stem)}`);
     const body = await response.json();
@@ -1467,13 +1470,15 @@ async function findScratches() {
     help.textContent = t(`Could not look for scratches (${err.message}).`);
     help.classList.add("err");
   }
+  $("eraseSearch").hidden = true;
   $("eraseSave").disabled = false;
 }
 $("eraseCancel").addEventListener("click", leaveTool);
 $("eraseSave").addEventListener("click", () => {
-  const item = eraseItem;
+  const item = eraseItem, changed = JSON.stringify(strokes) !== savedStrokes;
+  if (changed) toolOnly = false;  // it can take minutes: the photo stays open, with the progress on it, also if it was opened from a card
   closeTool("erase");
-  if (JSON.stringify(strokes) !== savedStrokes) reprocess(item, "", JSON.stringify({ strokes }));
+  if (changed) reprocess(item, "", JSON.stringify({ strokes }));
 });
 
 let facesItems = [], toolOpened = 0;  // counts, so that a late answer from the server is dropped

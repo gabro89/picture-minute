@@ -2,6 +2,11 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.4.1 – 2027-01-01
+
+- **Scratches** shows on the photo that it is searching, and its button is called **Repair**.
+- After **Repair** or **Erase**, the photo stays open and shows the progress, also when the tool was started from a card.
+
 ## 2.4.0 – 2027-01-01
 
 - **Who is where**: the button below the names shows the photo with the faces it found. Click one and write who it is; a name can be marked as not sure, and gets a question mark. The places are saved in the picture file too, where programs such as digiKam and Lightroom find them, and they follow when you crop or rotate the photo later.
