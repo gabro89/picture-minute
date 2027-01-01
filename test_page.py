@@ -526,9 +526,14 @@ def test_caption_and_year(shown):
     year.fill("1974. 06.")
     year.press("Enter")
     expect(year).to_have_value("1974-06")
+    people = shown.locator("#people")
+    people.fill("Anna,  Őrsi Ödön, Anna")
+    people.press("Enter")
+    expect(people).to_have_value("Anna, Őrsi Ödön")
     shown.keyboard.press("Escape")
     expect(card(shown).locator(".caption")).to_have_text("Őrsi <b>Anna</b> & co")  # as text, not as a tag
     expect(card(shown).locator(".taken")).to_have_text("1974-06")
+    expect(card(shown).locator(".people")).to_have_text("Anna, Őrsi Ödön")
     assert "Őrsi <b>Anna</b> & co".encode() in (app.RESULTS / "anna.jpg").read_bytes()
 
 
@@ -1226,7 +1231,7 @@ def test_language_can_be_chosen(empty, code):
     empty.locator("#language").select_option(code)
     expect(empty.locator("html")).to_have_attribute("lang", code)
     expect(empty.locator("#settingsBtn")).not_to_have_text("Settings")
-    expect(empty.locator("#caption")).not_to_have_attribute("placeholder", "Who is in it, where?")
+    expect(empty.locator("#caption")).not_to_have_attribute("placeholder", "Where was it, what happened?")
     empty.reload()
     expect(empty.locator("html")).to_have_attribute("lang", code)
 

@@ -9,7 +9,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, PngImagePlugin
 
 import photos
 
@@ -51,19 +51,22 @@ def options_from(query: dict) -> dict:
 
 
 def convert(result: Path, options: dict) -> bytes:
-    """The finished photo with its caption and dates; never enlarged."""
+    """The finished photo with its caption, dates and names; never enlarged."""
     with Image.open(result, formats=photos.FORMATS) as picture:
         limit = options["size"] or max(picture.size)
         if options["format"] == "webp":
             limit = min(limit, 16383)  # the format can't hold more
         if options["format"] == "jpg" and options["quality"] == BEST and limit >= max(picture.size):
             return result.read_bytes()
-        exif = picture.info.get("exif", b"")
+        exif, xmp = picture.info.get("exif", b""), picture.info.get("xmp", b"")
         picture.thumbnail((limit, limit), Image.Resampling.LANCZOS)
         # the faster settings: with hundreds of photos seconds become minutes, for a few percent of size
         extra = {"jpg": {"subsampling": 0 if options["quality"] == BEST else -1}, "png": {"compress_level": 2}, "webp": {"method": 2}}
+        if options["format"] == "png" and xmp:  # Pillow reads it from a PNG, but does not write it by itself
+            extra["png"]["pnginfo"] = PngImagePlugin.PngInfo()
+            extra["png"]["pnginfo"].add_itxt("XML:com.adobe.xmp", xmp.decode())
         file = io.BytesIO()
-        picture.convert("RGB").save(file, TYPES[options["format"]][0], quality=options["quality"], exif=exif, **extra[options["format"]])
+        picture.convert("RGB").save(file, TYPES[options["format"]][0], quality=options["quality"], exif=exif, xmp=xmp, **extra[options["format"]])
         return file.getvalue()
 
 

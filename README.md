@@ -23,7 +23,7 @@ When you ask for it:
 - **Sharpen** blurry faces
 - **Adjust** brightness, warmth and contrast
 - **Download** as JPG, PNG or WebP, in the size you need
-- Add a **caption** and a **year**, saved in the picture file too
+- Add a **caption**, the **names** of the people and a **year**, saved in the picture file too
 - Turn the pages of a **photo album** made from your photos
 
 Faces and the content of a photo are never repainted unless you ask for it, and the original files are never changed.

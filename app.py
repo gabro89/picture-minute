@@ -142,6 +142,15 @@ def date_from(text: str) -> str:
     return "-".join([f"{parts[0]:04}", *(f"{part:02}" for part in parts[1:])])
 
 
+def people_from(text: str) -> list[str]:
+    """Names with commas between them; each once."""
+    names = ("".join(c for c in " ".join(name.split()) if c.isprintable()) for name in text.split(","))
+    names = list(dict.fromkeys(filter(None, names)))
+    if len(names) > 60 or any(len(name) > 80 for name in names):
+        raise ValueError("too many names, or one is too long")
+    return names
+
+
 def strokes_from(body: dict) -> list:
     """Brush strokes [{r, points: [[x, y], ...]}] as fractions of the result."""
     try:
@@ -349,7 +358,7 @@ def run_enhance(original: Path, query: dict | None = None,
     with processing_lock:
         edits = photos.load_edits(original)
         if query.get("auto") == "1":  # these are facts about the photo, not corrections
-            edits = {key: edits[key] for key in ("date", "caption", "ready") if key in edits}
+            edits = {key: edits[key] for key in ("date", "caption", "people", "ready") if key in edits}
         edits.pop(query.get("undo"), None)
         if corners is not None:
             edits["corners"] = corners.tolist()
@@ -392,8 +401,8 @@ def rotate_result(stem: str, degrees: int) -> dict:
     return describe(original)
 
 
-def set_fact(stem: str, key: str, value: str) -> dict:
-    """key: date or caption; an empty value removes it."""
+def set_fact(stem: str, key: str, value: str | list[str]) -> dict:
+    """key: date, caption or people; an empty value removes it."""
     path, original = result_by_stem(stem), original_by_stem(stem)
     with processing_lock:
         edits = photos.load_edits(original)
@@ -544,6 +553,8 @@ class Handler(LocalHandler):
                 if len(caption) > 200:
                     raise ValueError("the caption is too long")
                 self.send_json(set_fact(query.get("stem", ""), "caption", caption))
+            elif path == "/api/people":
+                self.send_json(set_fact(query.get("stem", ""), "people", people_from(query.get("names", ""))))
             elif path == "/api/delete":
                 if query.get("all"):
                     delete_all(query["all"])

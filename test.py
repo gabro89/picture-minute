@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 import cv2
 import numpy as np
@@ -381,6 +382,27 @@ with tempfile.TemporaryDirectory() as tmp:
     assert photos.load_edits(original) == {"date": "1974", "caption": caption}
     assert zip_names() == ["1974/p.jpg"]
     assert caption.encode() in (app.RESULTS / "p.jpg").read_bytes()
+    names = app.people_from(" Őrsi  Ödön, Kiss & <Nagy>,, Őrsi Ödön\x01 ")
+    assert names == ["Őrsi Ödön", "Kiss & <Nagy>"]
+    for bad in "x" * 81, ",".join(map(str, range(61))):
+        try:
+            app.people_from(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    def people_in(data):
+        xmp = Image.open(io.BytesIO(data)).info.get("xmp") or b"<none/>"
+        return [item.text for item in ElementTree.fromstring(xmp).iter("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}li")]
+    app.set_fact("p", "people", ["somebody else"])
+    app.set_fact("p", "people", names)  # replaced, not added
+    for _ in range(2):  # both when written into the finished file and when the photo is processed again
+        assert people_in((app.RESULTS / "p.jpg").read_bytes()) == names * 2  # as people and as keywords
+        assert caption.encode() in (app.RESULTS / "p.jpg").read_bytes()
+        app.run_enhance(original, {"auto": "1"})
+    for kind in downloads.TYPES:
+        assert people_in(downloads.convert(app.RESULTS / "p.jpg", downloads.options_from({"format": kind, "size": "100"}))) == names * 2, kind
+    app.set_fact("p", "people", [])
+    assert people_in((app.RESULTS / "p.jpg").read_bytes()) == [] and "people" not in photos.load_edits(original)
     app.set_fact("p", "caption", "")
     assert photos.load_edits(original) == {"date": "1974"} and caption.encode() not in (app.RESULTS / "p.jpg").read_bytes()
     assert Image.open(app.RESULTS / "p.jpg").getexif().get_ifd(0x8769)[0x9003] == "1974:01:01 12:00:00"

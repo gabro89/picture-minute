@@ -128,20 +128,21 @@ Your own edits are labels below the tools. Click one to undo just that, or **Und
 
 ## Captions and years
 
-The row with the pencil, under the photo's name, opens the photo with two fields below it:
+The row with the pencil, under the photo's name, opens the photo with three fields below it:
 
-- **Caption:** who is in the photo, and where. Up to 200 characters.
+- **Caption:** where it was, and what happened. Up to 200 characters.
+- **People:** who is in the photo, with commas between the names.
 - **Year:** when it was taken. A guess will do, and `1974`, `1974-06` and `1974-06-15` all work.
 
-Both are saved when you press Enter, leave the field or close the photo. They are written into the finished picture too, as its description and its
-date, so other photo apps can put it in the right place instead of the day you photographed it. These files need a full date, so a missing
+They are saved when you press Enter, leave the field or close the photo. They are written into the finished picture too, as its description, its
+keywords and its date, so other photo apps can find the names, and put it in the right place instead of the day you photographed it. These files need a full date, so a missing
 month or day is saved as the first one. If you downloaded the photo earlier, download it again.
 
 To give several photos the same date, see [Many photos](#many-photos).
 
 ## Many photos
 
-The search above the photos looks in the file names, captions and years. Accents and capitals don't matter, and `1974 balaton` finds the photos
+The search above the photos looks in the file names, captions, names of people and years. Accents and capitals don't matter, and `1974 balaton` finds the photos
 that have both.
 
 Tick the box on the photos you want to edit together, or press **Choose all**, which takes only the photos you see: those on this tab that the search shows.
@@ -179,7 +180,7 @@ work after the current photo. The rest stays as it was. **Cancel** on a photo gi
 - **Quality:** 95% is what the app keeps. Below about 75%, flaws can show.
 - **File name:** the original one, or the date and the caption, such as `1974-06 Grandma in the garden.jpg`. If one of them is missing, the rest is used.
 
-The caption and the date are inside the file in every format, but not every program shows them, least of all in PNG and WebP.
+The caption, the names and the date are inside the file in every format, but not every program shows them, least of all in PNG and WebP.
 The finished photo in the app stays in full size and in the best quality.
 
 Several photos come in a ZIP, in which those with a date are in a folder for each year:

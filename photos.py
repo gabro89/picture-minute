@@ -6,6 +6,7 @@ import os
 import re
 import time
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import cv2
 import numpy as np
@@ -17,6 +18,7 @@ register_heif_opener()
 IMAGE_EXTENSIONS = {".heic", ".heif", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
 # Pillow goes by the content, not the name: it would hand an EPS named .jpg to Ghostscript
 FORMATS = ("HEIF", "JPEG", "PNG", "TIFF", "BMP", "WEBP")
+XMP = b"http://ns.adobe.com/xap/1.0/\0"  # how the block with the names starts in a JPEG
 
 
 def load_raw(path: Path | io.BytesIO) -> tuple[np.ndarray, bytes | None]:
@@ -67,17 +69,31 @@ def photo_exif(path: Path) -> Image.Exif:
     return dates
 
 
+def photo_xmp(path: Path) -> bytes:
+    """The names of the people, in the field for them and as keywords, which more programs show; EXIF has no place for them."""
+    if not (people := load_edits(path).get("people")):
+        return b""
+    names = "".join(f"<rdf:li>{escape(name)}</rdf:li>" for name in people)
+    return ('<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/">'
+            '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""'
+            ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'
+            f"<dc:subject><rdf:Bag>{names}</rdf:Bag></dc:subject>"
+            f"<Iptc4xmpExt:PersonInImage><rdf:Bag>{names}</rdf:Bag></Iptc4xmpExt:PersonInImage>"
+            '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>').encode()
+
+
 def update_exif(result: Path, original: Path) -> None:
-    """Write the dates and the caption into a finished JPEG again; the picture itself is copied as it is."""
+    """Write the dates, the caption and the names into a finished JPEG again; the picture itself is copied as it is."""
     data, start, kept = result.read_bytes(), 2, b""
     while data[start + 1] != 0xDA:  # up to the picture data, every block is FF, type, length, content
         end = start + 2 + int.from_bytes(data[start + 2:start + 4], "big")
-        if data[start + 4:start + 10] != b"Exif\0\0":
+        if not data.startswith((b"Exif\0\0", XMP), start + 4):
             kept += data[start:end]
         start = end
-    exif = photo_exif(original).tobytes()
+    facts = b"".join(b"\xff\xe1" + (len(block) + 2).to_bytes(2, "big") + block
+                     for block in (photo_exif(original).tobytes(), XMP + photo_xmp(original)) if block != XMP)
     temp = result.with_name(result.name + ".tmp")
-    temp.write_bytes(data[:2] + b"\xff\xe1" + (len(exif) + 2).to_bytes(2, "big") + exif + kept + data[start:])
+    temp.write_bytes(data[:2] + facts + kept + data[start:])
     changed = result.stat().st_mtime_ns
     os.utime(temp, ns=(changed, changed))  # the picture is the same: its previews stay valid
     replace_file(temp, result)
@@ -105,11 +121,11 @@ def info_in(picture: Image.Image) -> dict:
 
 
 def save_image(bgr: np.ndarray, path: Path, original: Path | None = None, info: dict | None = None) -> None:
-    """original: the photo whose dates the saved file should carry; info: what enhance() tells, kept as the JPEG's comment."""
+    """original: the photo whose facts (dates, caption, names) the saved file should carry; info: what enhance() tells, kept as the JPEG's comment."""
     temp = path.with_name(path.name + ".tmp")
     Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).save(
         temp, Image.registered_extensions()[path.suffix.lower()], quality=95, subsampling=0,
-        **({"exif": photo_exif(original)} if original else {}), **({"comment": json.dumps(info)} if info else {}))
+        **({"exif": photo_exif(original), "xmp": photo_xmp(original)} if original else {}), **({"comment": json.dumps(info)} if info else {}))
     replace_file(temp, path)
 
 
@@ -131,6 +147,7 @@ def load_edits(photo: Path) -> dict:
     erase: brush strokes [{r, points}] as fractions of the original (r: of its width);
     faces: strength of the face sharpening, 0..1; tone: [brightness, warmth, contrast], each -100..100;
     date: when the photo was taken, "1974", "1974-06" or "1974-06-15"; caption: text;
+    people: names of who is in the photo;
     ready: the user needs nothing more done to it
     """
     path = edits_path(photo)

@@ -283,8 +283,8 @@ dialog[open]::backdrop { opacity: 1; }
 .facts:active:enabled { background: var(--fill-hover); }
 .facts > span { min-width: 0; }
 .facts .taken { display: block; font-variant-numeric: tabular-nums; }
-.facts .missing, .facts .caption + .taken { color: var(--muted); }  /* what you gave stands out from the invitation to give it */
-.facts .caption { display: block; overflow-wrap: anywhere; }
+.facts .missing, .facts .caption ~ .taken { color: var(--muted); }  /* what you gave stands out from the invitation to give it */
+.facts .caption, .facts .people { display: block; overflow-wrap: anywhere; }
 .toolbar .seg { position: static; }
 .compare-stage { --at: 50%; position: relative; user-select: none; }
 .compare-stage img { display: block; max-width: 100%; max-height: calc(94vh - 116px); }  /* what the bar and the padding leave */
@@ -402,7 +402,7 @@ dialog[open]::backdrop { opacity: 1; }
 .model-row small { display: block; color: var(--muted); font-size: .8125rem; }
 .model-row input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 #folderPath { flex: 1 1 260px; }
-#folderPath, #dateText, #coverTitle, #coverColour, #language, #theme, #save select, #customSize input, #caption, #takenText, #search {
+#folderPath, #dateText, #coverTitle, #coverColour, #language, #theme, #save select, #customSize input, #caption, #people, #takenText, #search {
   min-width: 0; min-height: 36px; padding: 6px 12px; font: inherit; color: inherit;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
 }

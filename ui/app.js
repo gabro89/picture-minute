@@ -174,10 +174,10 @@ $("more").addEventListener("click", (e) => {
   useTool(button.dataset.act, menuItem, button.dataset.deg ? button : menuButton);  // a window grows out of what is still there
 });
 
-// The caption and the year, with a pencil to change them.
+// The caption, the names and the year, with a pencil to change them.
 function factsOf(item) {
-  const { caption, date } = item.edits ?? {}, blocked = isBlocked(item);
-  const facts = (caption ? `<span class="caption" translate="no">${esc(caption)}</span>` : "") + (date ? `<span class="taken" translate="no">${esc(date)}</span>` : "");
+  const { caption, date, people } = item.edits ?? {}, blocked = isBlocked(item);
+  const facts = (caption ? `<span class="caption" translate="no">${esc(caption)}</span>` : "") + (people ? `<span class="people" translate="no">${esc(people.join(", "))}</span>` : "") + (date ? `<span class="taken" translate="no">${esc(date)}</span>` : "");
   if (item.original === false) return facts ? `<div class="facts"><span>${facts}</span></div>` : "";
   return item.done ? `<button type="button" class="facts" data-act="caption" title="Change the caption and the year" ${blocked ? "disabled" : ""}>${ICONS.pencil}<span>${facts || '<span class="missing">Add caption and year</span>'}</span></button>` : "";
 }
@@ -566,7 +566,7 @@ function refreshToolbar() {
     let shown = 0, unseen = 0;
     const counts = { todo: 0, ready: 0 };  // of what the search finds
     all.forEach((item, i) => {
-      const text = plain(`${item.name} ${item.edits?.caption ?? ""} ${item.edits?.date ?? ""}`);
+      const text = plain(`${item.name} ${item.edits?.caption ?? ""} ${item.edits?.date ?? ""} ${factText(item, "people")}`);
       const fits = words.every((word) => text.includes(word)), hidden = !fits || !onTab(item);
       if (fits) counts[item.edits?.ready ? "ready" : "todo"]++;
       grid.children[i].hidden = hidden;
@@ -943,18 +943,20 @@ function moveLine(line) {
   right.classList.toggle("gone", !line.hidden && right.offsetLeft < at);
 }
 
-// The caption and the date are saved when their field is left, on Enter, and when the photo is closed.
+// The caption, the names and the date are saved when their field is left, on Enter, and when the photo is closed.
 let factsSent = {}, savingFacts = Promise.resolve();
+
+const factText = (item, key) => [item.edits?.[key] ?? ""].flat().join(", ");  // the names are a list
 
 function saveFacts() {
   const item = viewerItem;
   if (!item?.done || !items.has(item.stem)) return;  // deleted
-  for (const [key, field] of [["caption", $("caption")], ["date", $("takenText")]]) {
+  for (const [key, field] of [["caption", $("caption")], ["people", $("people")], ["date", $("takenText")]]) {
     const text = field.value.trim();
     if (text === factsSent[key]) continue;
     factsSent[key] = text;
     (item.typed ??= {})[key] = text;  // shown when stepping back before it is saved, or when that failed
-    savingFacts = savingFacts.then(() => saveFact(item, key, field, text));  // one by one: each answer holds both
+    savingFacts = savingFacts.then(() => saveFact(item, key, field, text));  // one by one: each answer holds all
   }
 }
 
@@ -966,11 +968,12 @@ async function saveFact(item, key, field, text) {
   }
   try {
     if (key === "date") await saveDate(item, text);
+    else if (key === "people") upsert(await api(`/api/people?stem=${encodeURIComponent(item.stem)}&names=${encodeURIComponent(text)}`), { error: null });
     else upsert(await api(`/api/caption?stem=${encodeURIComponent(item.stem)}&text=${encodeURIComponent(text)}`), { error: null });
     if (item.typed[key] === text) delete item.typed[key];
     if (viewerItem === item) {
       note.textContent = t("Saved");
-      if (field.value.trim() === text) field.value = factsSent[key] = item.edits?.[key] ?? "";  // as the server understood it
+      if (field.value.trim() === text) field.value = factsSent[key] = factText(item, key);  // as the server understood it
     }
     refreshAlbum();
   } catch (err) {
@@ -1026,8 +1029,9 @@ function showInViewer(item) {
   if ($("viewer").open && items.has(viewerItem.stem)) saveFacts();  // of the photo before
   viewerItem = item;
   editFacts(item.done && item.original !== false && !viewerPlain);
-  factsSent = { caption: item.edits?.caption ?? "", date: item.edits?.date ?? "" };
+  factsSent = { caption: factText(item, "caption"), people: factText(item, "people"), date: factText(item, "date") };
   $("caption").value = item.typed?.caption ?? factsSent.caption;
+  $("people").value = item.typed?.people ?? factsSent.people;
   $("takenText").value = item.typed?.date ?? factsSent.date;
   $("captionNote").textContent = "";
   $("viewerName").textContent = item.name;

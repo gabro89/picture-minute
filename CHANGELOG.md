@@ -2,6 +2,10 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.2.0 – 2027-01-01
+
+- **Names of the people** have a field of their own beside the caption and the year. They are saved in the picture file too, where other photo apps find them as people and keywords, and the search looks in them.
+
 ## 2.1.0 – 2027-01-01
 
 - **Scan several prints at once.** Tick **Several prints on one scan** before you drop the scans: every print is cut out and becomes a photo of its own. Leave a small gap between the prints on the scanner.
