@@ -23,6 +23,7 @@ const ICONS = {
   bin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
   tip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.9 1-1 1.5h-5c-.1-.5-.4-1-1-1.5Z"/></svg>',
+  ready: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19ZM14 7l3 3"/></svg>',
 };
 
@@ -134,6 +135,7 @@ function toolButtons(item, where = "") {  // or "card", "menu"
     tone: `<button type="button" data-act="tone" aria-pressed="${!!item.edits?.tone}" title="Brightness, warmth and contrast" ${item.done && !locked ? "" : "disabled"}>${ICONS.tone}Adjust</button>`,
     redo: `<button type="button" data-act="redo" title="Process again, keeping your saved edits" ${BATCH.redo(item) ? "" : "disabled"}>${ICONS.redo}Redo</button>`,
     down: `<button type="button" data-act="down" title="Download" ${BATCH.down(item) ? "" : "disabled"}>${ICONS.down}Download</button>`,
+    ready: `<button type="button" data-act="ready" title="${item.edits?.ready ? "Put it back on the To do tab" : "Put it on the Done tab"}" ${BATCH.ready(item) ? "" : "disabled"}>${ICONS.ready}${item.edits?.ready ? "Not done" : "Done"}</button>`,
     delete: `<button type="button" data-act="delete" title="Delete this photo" aria-label="Delete this photo" ${free(item) ? "" : "disabled"}>${ICONS.bin}Delete</button>`,
   };
   if (where) for (const name in buttons) if (onCard.includes(name) !== (where === "card")) delete buttons[name];
@@ -246,7 +248,7 @@ let jobsDone = 0, jobsFailed = 0, jobsStopped = 0;
 function addJob(item, url, body = undefined) {
   showCards("result");  // where the change will be seen
   upsert(item, { state: "waiting", error: null });
-  queue.push({ stem: item.stem, name: item.name, url, body, file: item.file });  // file: it is not on the server yet
+  queue.push({ stem: item.stem, name: item.name, url, body, file: item.file, split: item.split });  // file: it is not on the server yet
   if (busy) showProgress();
   else drain();
 }
@@ -264,13 +266,19 @@ async function drain() {
   busy = true;
   jobsDone = jobsFailed = jobsStopped = 0;
   while (queue.length) {
-    const job = queue.shift(), url = job.file ? `/api/upload?name=${encodeURIComponent(job.file.name)}` : job.url;
-    const id = /^.api.(upload|process)/.test(url) ? String(Math.random()) : "";  // the rest is done at once
+    const job = queue.shift(), url = job.file ? `/api/upload?name=${encodeURIComponent(job.file.name)}${job.split ? "&split=1" : ""}` : job.url;
+    const id = !job.split && /^.api.(upload|process)/.test(url) ? String(Math.random()) : "";  // the rest is done at once
     showProgress();
     const item = upsert({ stem: job.stem, name: job.name, file: job.file }, { state: "working", error: null, job: id, part: 0 });
     const timer = id && setInterval(() => followJob(item), 400);
     try {
       const { cancelled, ...data } = await api(id ? `${url}&job=${id}` : url, { body: job.file ?? job.body });
+      if (job.split) {  // the prints found on it take its place
+        items.delete(job.stem);
+        grid.querySelector(`[data-stem="${CSS.escape(job.stem)}"]`)?.remove();
+        for (const print of data.items.reverse()) reprocess(upsert(print, { state: "idle" }));  // cards are prepended
+        continue;
+      }
       const { chosen } = items.get(job.stem);
       if (data.stem !== job.stem) items.delete(job.stem), grid.querySelector(`[data-stem="${CSS.escape(job.stem)}"]`)?.remove();
       upsert(data, { state: "idle", job: "", cancelling: false, chosen });
@@ -337,9 +345,10 @@ function addFiles(fileList) {
   const files = [...fileList].filter((f) => /\.(heic|heif|jpe?g|png|tiff?|bmp|webp)$/i.test(f.name));
   if (!files.length) return setStatus("These are not image files.", true);
   $("search").value = "";  // it could hide the new photos
+  showTab("todo");
   for (const file of files) {
     const stem = `upload:${file.name}`;  // placeholder card; the server decides the final name
-    addJob({ stem, name: file.name, done: false, version: 0, file });
+    addJob({ stem, name: file.name, done: false, version: 0, file, split: $("split").checked });
   }
 }
 
@@ -393,6 +402,8 @@ async function useTool(act, item, button) {
     openTone([item], button);
   } else if (act === "delete") {
     if (await confirmDelete([item], button)) deletePhotos([item]);
+  } else if (act === "ready") {
+    setReady([item], !item.edits?.ready);
   } else if (act === "down") {
     openSave([item], button);
   } else if (act === "rotate") {
@@ -512,7 +523,7 @@ const free = (item) => item.state === "idle", editable = (item) => free(item) &&
 const finished = (item) => editable(item) && item.done;
 const BATCH = {  // what can be done, and to which photos
   step: (item) => item.done,
-  crop: editable, faces: finished, colour: finished, tone: finished, date: finished,
+  crop: editable, faces: finished, colour: finished, tone: finished, date: finished, ready: finished,
   redo: (item) => free(item) && item.original !== false,
   undo: (item) => editable(item) && describe(item).own.length > 0,
   down: (item) => item.done && item.state !== "working",
@@ -520,6 +531,29 @@ const BATCH = {  // what can be done, and to which photos
 };
 const batchButtons = [...$("batch").querySelectorAll("[data-act]")];
 batchButtons.forEach((button) => button.insertAdjacentHTML("afterbegin", ICONS[button.dataset.act]));
+
+// Photos that need nothing more are on a tab of their own, so that Choose all takes only the new ones.
+let tab = "todo";  // or "ready"
+const onTab = (item) => !!item.edits?.ready === (tab === "ready");
+
+function showTab(name) {
+  if (name === tab) return;
+  tab = name;
+  choose(false);  // an edit should not reach photos on the other tab
+}
+
+async function setReady(list, on) {
+  const mark = (to) => { for (const { stem } of list) if (items.has(stem)) upsert({ stem, edits: { ...items.get(stem).edits, ready: to }, chosen: false }); };
+  mark(on);  // at once: the server answers only when it is ready with the photo it works on
+  setStatus(on ? "Moved to the Done tab." : "Moved back to the To do tab.", false, true);
+  setTimeout(() => { if (document.activeElement === document.body || !document.activeElement.checkVisibility()) $("tabs").querySelector(`[data-tab="${tab}"]`).focus({ preventScroll: true }); });  // the button went with its card
+  try {
+    await api(`/api/ready?on=${on ? 1 : 0}`, { body: JSON.stringify(list.map((item) => item.stem)) });
+  } catch (err) {
+    mark(!on);
+    setStatus(err.message, true);
+  }
+}
 
 let toolbarStale = false;
 
@@ -530,9 +564,11 @@ function refreshToolbar() {
     toolbarStale = false;
     const all = inOrder(), words = plain($("search").value).split(/\s+/).filter(Boolean);
     let shown = 0, unseen = 0;
+    const counts = { todo: 0, ready: 0 };  // of what the search finds
     all.forEach((item, i) => {
       const text = plain(`${item.name} ${item.edits?.caption ?? ""} ${item.edits?.date ?? ""}`);
-      const hidden = !words.every((word) => text.includes(word));
+      const fits = words.every((word) => text.includes(word)), hidden = !fits || !onTab(item);
+      if (fits) counts[item.edits?.ready ? "ready" : "todo"]++;
       grid.children[i].hidden = hidden;
       grid.children[i].classList.toggle("chosen", !!item.chosen);
       if (!hidden) shown++;
@@ -540,8 +576,12 @@ function refreshToolbar() {
     });
     $("toolbar").hidden = !all.length;
     $("zipBtn").disabled = !all.some((item) => item.done);
-    const found = words.length ? t(`${shown} of ${all.length} photos`) : "";
+    const found = words.length ? t(`${shown} of ${all.filter(onTab).length} photos`) : "";
     if ($("found").textContent !== found) $("found").textContent = found;
+    for (const button of $("tabs").children) {
+      button.setAttribute("aria-pressed", button.dataset.tab === tab);
+      button.querySelector("span").textContent = counts[button.dataset.tab];
+    }
     for (const button of $("viewAll").children) button.setAttribute("aria-pressed", button.dataset.view === cardView);
     $("chooseAll").disabled = !shown || all.every((item, i) => item.chosen || grid.children[i].hidden);
 
@@ -552,11 +592,18 @@ function refreshToolbar() {
     const count = t(`${chosen.length} ${chosen.length === 1 ? "photo" : "photos"} chosen`);
     if ($("batchCount").textContent !== count) $("batchCount").textContent = count;
     $("batchNote").textContent = [unseen && t(`${unseen} not shown`), gone && t(`${gone} can't be edited`)].filter(Boolean).join(" · ");
-    for (const button of batchButtons) button.disabled = !chosen.some(BATCH[button.dataset.act]);
+    for (const button of batchButtons) {
+      button.disabled = !chosen.some(BATCH[button.dataset.act]);
+      if (button.dataset.act === "ready") button.lastChild.data = t(tab === "ready" ? "Not done" : "Done");
+    }
   });
 }
 
 $("search").addEventListener("input", refreshToolbar);
+$("tabs").addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (button) showTab(button.dataset.tab);
+});
 $("viewAll").addEventListener("click", (e) => {
   const { view } = e.target.dataset;
   if (view) showCards(view);
@@ -596,6 +643,8 @@ $("batch").addEventListener("click", async (e) => {
     openTone(list, button);
   } else if (act === "date") {
     openDate(list, button);
+  } else if (act === "ready") {
+    setReady(list, tab !== "ready");
   } else if (act === "redo") {
     for (const item of list) reprocess(item);
   } else if (act === "undo") {
@@ -1053,7 +1102,7 @@ $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer") && !
 
 // Manual crop: four draggable corners (tl, tr, br, bl) as 0..1 fractions of the original.
 const cropStage = $("cropStage"), cropHandles = [...cropStage.querySelectorAll("button")];
-let cropItem = null, corners = null;
+let cropItem = null, corners = null, cropStart = "";  // cropStart: where the photo is cut now
 
 function drawCorners() {
   cropStage.querySelector("polygon").setAttribute("points", corners.join(" "));
@@ -1088,6 +1137,7 @@ async function loadAutoCorners() {
     if (!response.ok) throw new Error(body.error);
     if (toolOpened !== opened) return;  // closed, or opened again meanwhile
     setCorners(body.corners);
+    if (!item.edits?.corners) cropStart = String(corners);
     cropMessage(CROP_HELP);
   } catch (err) {
     if (toolOpened !== opened) return;
@@ -1098,6 +1148,7 @@ async function loadAutoCorners() {
 
 function openCropper(item, trigger) {
   cropItem = item;
+  cropStart = String(item.edits?.corners ?? "");
   showImage($("cropImg"), imgUrl("original", item));
   openTool("crop", [item], trigger);
   if (item.edits?.corners) {
@@ -1139,7 +1190,7 @@ $("cropCancel").addEventListener("click", leaveTool);
 $("cropSave").addEventListener("click", () => {
   const item = cropItem;
   closeTool("crop");
-  reprocess(item, `&corners=${corners.flat().join(",")}`);
+  if (!item.done || String(corners) !== cropStart) reprocess(item, `&corners=${corners.flat().join(",")}`);
 });
 
 // Eraser: brush strokes {r, points} as fractions of the result, r of its width.
@@ -1315,7 +1366,7 @@ $("eraseCancel").addEventListener("click", leaveTool);
 $("eraseSave").addEventListener("click", () => {
   const item = eraseItem;
   closeTool("erase");
-  reprocess(item, "", JSON.stringify({ strokes }));
+  if (JSON.stringify(strokes) !== savedStrokes) reprocess(item, "", JSON.stringify({ strokes }));
 });
 
 let facesItems = [], toolOpened = 0;  // counts, so that a late answer from the server is dropped
@@ -1386,7 +1437,8 @@ $("facesRemove").addEventListener("click", () => {
 });
 $("facesSave").addEventListener("click", () => {
   closeTool("faces");
-  for (const item of facesItems) reprocess(item, `&faces=${$("facesStrength").value}`);
+  const strength = $("facesStrength").value;
+  for (const item of facesItems) if (Math.round((item.edits?.faces ?? 0) * 100) !== Number(strength)) reprocess(item, `&faces=${strength}`);
 });
 
 // The date the photo was taken. Only the file's date changes, so the photo is not processed again.

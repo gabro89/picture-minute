@@ -30,12 +30,17 @@
       Faces are never altered unless you ask for it, and the original files stay untouched.</p>
     <button class="primary" id="pickBtn" type="button">Choose photos</button>
     <small>HEIC, JPG, PNG, TIFF – several at once</small>
+    <label class="check" title="Each print becomes a photo of its own. Leave a small gap between them on the scanner."><input type="checkbox" id="split"> Several prints on one scan</label>
     <small class="private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Your photos stay on this computer. Nothing is uploaded to the internet.</span></small>
     <input type="file" id="fileInput" multiple accept="image/*,.heic,.heif" hidden>
   </div>
 
   <p class="status" id="status" aria-live="polite"></p>
   <div class="toolbar" id="toolbar" hidden>
+    <div class="seg" id="tabs" role="group" aria-label="Which photos to show">
+      <button type="button" data-tab="todo">To do <span translate="no"></span></button>
+      <button type="button" data-tab="ready">Done <span translate="no"></span></button>
+    </div>
     <input type="search" id="search" autocomplete="off" aria-label="Search" placeholder="Name, caption or year">
     <span id="found" role="status"></span>
     <div class="seg" id="viewAll" role="group" aria-label="Show on all cards">
@@ -67,6 +72,7 @@
       <button type="button" data-act="date" title="Give them the same date">Date</button>
       <button type="button" data-act="redo" title="Process again, keeping your saved edits">Redo</button>
       <button type="button" data-act="undo" title="Undo all your edits and go back to automatic">Undo all</button>
+      <button type="button" data-act="ready" title="Move these photos to the other tab">Done</button>
       <button type="button" data-act="down" title="Download">Download</button>
       <button type="button" data-act="bin" title="Delete">Delete</button>
     </div>
@@ -199,6 +205,7 @@
       <label class="check"><input type="checkbox" value="tone"> Adjust</label>
       <label class="check"><input type="checkbox" value="redo"> Redo</label>
       <label class="check"><input type="checkbox" value="down"> Download</label>
+      <label class="check"><input type="checkbox" value="ready"> Done</label>
       <label class="check"><input type="checkbox" value="delete"> Delete</label>
     </div>
     <h2>Photos on this computer</h2>

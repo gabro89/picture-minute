@@ -286,6 +286,109 @@ def find_print(small: np.ndarray) -> np.ndarray | None:
     return best
 
 
+SCAN_SIZE = 2000       # finer than WORK_SIZE: the prints are only a part of a scan
+SCAN_DIFFERENCE = 10   # how far from the colour of the lid a print has to be
+SCAN_TINT = 6          # how much yellower than the lid: old paper is, even where it is as bright
+SCAN_MIN_SIDE = 0.05   # of the scan's long side; anything narrower is not a print
+SCAN_STRIP = 25        # px; narrower is dust, or the shadow along the edge of the glass
+PRINT_FILL = 0.93      # how much of its rectangle a single print fills
+CUT_SUPPORT = 0.6      # how much of the line between two touching prints must be an edge
+
+
+def outline(mask: np.ndarray) -> np.ndarray:
+    return max(cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea)
+
+
+def fill_of(contour: np.ndarray) -> float:
+    return cv2.contourArea(contour) / max(np.prod(cv2.minAreaRect(contour)[1]), 1)
+
+
+def components(mask: np.ndarray) -> list[np.ndarray]:
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=4)
+    return [(labels == n).astype(np.uint8) for n in range(1, count) if stats[n, 2:4].min() >= SCAN_STRIP]
+
+
+def split_touching(mask: np.ndarray, gx: np.ndarray, gy: np.ndarray) -> list[np.ndarray]:
+    """Prints that touch make a shape with notches; cut it from a notch, where an edge runs right across it."""
+    contour = outline(mask)
+    if fill_of(contour) > PRINT_FILL:
+        return [contour]
+    defects = cv2.convexityDefects(contour, cv2.convexHull(contour, returnPoints=False))
+    best, best_support = None, CUT_SUPPORT
+    for *_, far, depth in defects.reshape(-1, 4) if defects is not None else []:
+        if depth / 256 < SCAN_STRIP:
+            continue
+        x, y = contour[far][0]
+        for upright in True, False:
+            inside = np.flatnonzero(mask[:, x] if upright else mask[y])
+            for tilt in np.deg2rad(np.arange(-6, 6.5, 0.5)):
+                for off in range(-8, 9, 2):
+                    ends = [(x + off + (v - y) * np.tan(tilt), v) if upright else (v, y + off + (v - x) * np.tan(tilt))
+                            for v in (inside[0], inside[-1])]
+                    support = side_support(*np.array(ends, float), gx, gy)
+                    if support <= best_support:
+                        continue
+                    cut = cv2.line(mask.copy(), *(tuple(int(round(c)) for c in end) for end in ends), 0, 3)
+                    parts = components(cut)
+                    if len(parts) > 1 and all(fill_of(outline(part)) > fill_of(contour) for part in parts):
+                        best, best_support = parts, support
+    return [contour] if best is None else [c for part in best for c in split_touching(part, gx, gy)]
+
+
+def find_prints(bgr: np.ndarray) -> list[np.ndarray]:
+    """The corners (tl, tr, br, bl) of every print on a flatbed scan, row by row.
+
+    The background must have one colour."""
+    small, scale = downscale(bgr, SCAN_SIZE)
+    small = cv2.GaussianBlur(small, (5, 5), 0)
+    rim = SCAN_SIZE // 50
+    frame = np.concatenate([part.reshape(-1, 3) for part in (small[:rim], small[-rim:], small[:, :rim], small[:, -rim:])])
+    # the most common colour, not that of each channel: white paper along the edges would mix into it
+    _, which, counts = np.unique(frame // 4 @ np.array([1, 64, 4096]), return_inverse=True, return_counts=True)
+    difference = small.astype(np.int16) - np.median(frame[which == counts.argmax()], axis=0).astype(np.int16)
+    mask = ((np.abs(difference).max(axis=2) > SCAN_DIFFERENCE)
+            | (difference[..., 2] - difference[..., 0] > SCAN_TINT)).astype(np.uint8)
+    wide = {"kernel": np.ones((SCAN_STRIP, SCAN_STRIP), np.uint8), "borderType": cv2.BORDER_CONSTANT, "borderValue": 0}
+    inner = np.s_[SCAN_STRIP:-SCAN_STRIP, SCAN_STRIP:-SCAN_STRIP]
+    cleaned = cv2.morphologyEx(mask, cv2.MORPH_OPEN, **wide)
+    cleaned[inner] = mask[inner]  # a shadow along the edge of the glass would join the prints
+    cv2.drawContours(cleaned, cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0], -1, 1, -1)
+    mask = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, **wide)
+
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    gx, gy = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    parts = [contour for part in components(mask) for contour in split_touching(part, gx, gy)]
+    prints = []
+    while parts:  # parts whose rectangles overlap are one print: a white sky may cut it into pieces
+        part = parts.pop()
+        other = next((n for n, p in enumerate(prints) if overlap(p, part) > 0.2), None)
+        if other is None:
+            prints.append(part)
+        else:
+            parts.append(np.vstack([prints.pop(other), part]))
+
+    quads = []
+    for centre, size, angle in map(cv2.minAreaRect, prints):
+        if min(size) < SCAN_MIN_SIDE * SCAN_SIZE:
+            continue
+        box = cv2.boxPoints((centre, (size[0] - 8, size[1] - 8), angle))  # without the blurred edge
+        quads.append(np.roll(box, -int(box.sum(axis=1).argmin()), axis=0) / scale)  # clockwise already
+    rows = []  # prints next to each other are rarely at exactly the same height
+    for quad in sorted(quads, key=lambda q: q[:, 1].mean()):
+        if rows and quad[:, 1].mean() < rows[-1][0][:, 1].max():
+            rows[-1].append(quad)
+        else:
+            rows.append([quad])
+    return [quad for row in rows for quad in sorted(row, key=lambda q: q[:, 0].mean())]
+
+
+def overlap(a: np.ndarray, b: np.ndarray) -> float:
+    """How much of the smaller one's rectangle is in the other's."""
+    a, b = cv2.minAreaRect(a), cv2.minAreaRect(b)
+    shared = cv2.rotatedRectangleIntersection(a, b)[1]
+    return 0.0 if shared is None else cv2.contourArea(cv2.convexHull(shared)) / max(min(np.prod(a[1]), np.prod(b[1])), 1)
+
+
 def album_margin(gray: np.ndarray, max_frac: float = 0.35) -> int:
     """Rows of empty album page left along the top edge of a crop (0 if none).
 

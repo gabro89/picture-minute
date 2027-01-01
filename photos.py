@@ -19,7 +19,7 @@ IMAGE_EXTENSIONS = {".heic", ".heif", ".jpg", ".jpeg", ".png", ".tif", ".tiff", 
 FORMATS = ("HEIF", "JPEG", "PNG", "TIFF", "BMP", "WEBP")
 
 
-def load_raw(path: Path) -> tuple[np.ndarray, bytes | None]:
+def load_raw(path: Path | io.BytesIO) -> tuple[np.ndarray, bytes | None]:
     """The stored pixel values and the colour profile they are meant in.
 
     Detection (crop, rotation, black-and-white) works on these: its thresholds were tuned
@@ -130,7 +130,8 @@ def load_edits(photo: Path) -> dict:
     corners: tl, tr, br, bl as 0..1 fractions; rotation: degrees clockwise; color: bool;
     erase: brush strokes [{r, points}] as fractions of the original (r: of its width);
     faces: strength of the face sharpening, 0..1; tone: [brightness, warmth, contrast], each -100..100;
-    date: when the photo was taken, "1974", "1974-06" or "1974-06-15"; caption: text
+    date: when the photo was taken, "1974", "1974-06" or "1974-06-15"; caption: text;
+    ready: the user needs nothing more done to it
     """
     path = edits_path(photo)
     if not path.exists():

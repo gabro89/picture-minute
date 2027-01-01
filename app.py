@@ -200,6 +200,27 @@ def store_upload(name: str, data: bytes) -> Path:
     return target
 
 
+def store_prints(name: str, data: bytes) -> list[Path]:
+    """Every print of a scan as an original of its own, with its corners; the whole scan if there are not several."""
+    with processing_lock:
+        scan, profile = photos.load_raw(io.BytesIO(data))
+        quads = cropping.find_prints(scan)
+        if len(quads) < 2:
+            return [store_upload(name, data)]
+        stored = []
+        margin = max(scan.shape) // 100  # so that the corners can be corrected by hand
+        for n, quad in enumerate(quads, 1):
+            x0, y0 = np.maximum(quad.min(axis=0).astype(int) - margin, 0)
+            x1, y1 = np.minimum(quad.max(axis=0).astype(int) + margin, scan.shape[1::-1])
+            piece = io.BytesIO()
+            Image.fromarray(cv2.cvtColor(scan[y0:y1, x0:x1], cv2.COLOR_BGR2RGB)).save(piece, "PNG", compress_level=1, icc_profile=profile)
+            path = store_upload(f"{Path(name).stem}_{n}.png", piece.getvalue())
+            corners = np.clip((quad - (x0, y0)) / (x1 - x0, y1 - y0), 0, 1).tolist()
+            photos.save_edits(path, {"corners": corners} | photos.load_edits(path))  # the same scan again: keep what was done
+            stored.append(path)
+        return stored
+
+
 def preview_jpeg(kind: str, stem: str) -> bytes:
     """Browser-friendly downscaled JPEG (HEIC can't be shown directly), cached on disk.
     kind: original, result, or before: the original cut and turned like the result, to compare the two."""
@@ -328,7 +349,7 @@ def run_enhance(original: Path, query: dict | None = None,
     with processing_lock:
         edits = photos.load_edits(original)
         if query.get("auto") == "1":  # these are facts about the photo, not corrections
-            edits = {key: edits[key] for key in ("date", "caption") if key in edits}
+            edits = {key: edits[key] for key in ("date", "caption", "ready") if key in edits}
         edits.pop(query.get("undo"), None)
         if corners is not None:
             edits["corners"] = corners.tolist()
@@ -382,6 +403,15 @@ def set_fact(stem: str, key: str, value: str) -> dict:
     return describe(original)
 
 
+def set_ready(stems: list[str], on: bool) -> None:
+    originals = [original_by_stem(stem) for stem in stems]  # all of them or none
+    with processing_lock:
+        for original in originals:
+            edits = photos.load_edits(original)
+            edits.pop("ready", None)
+            photos.save_edits(original, edits | ({"ready": True} if on else {}))
+
+
 def chosen_results(query: dict) -> list[tuple[Path, dict]]:
     """[(finished photo, its edits)] of the stems in the query, or of all photos."""
     def edits(stem: str) -> dict:
@@ -397,6 +427,15 @@ def chosen_results(query: dict) -> list[tuple[Path, dict]]:
 # ---------------------------------------------------------------- HTTP
 
 class Handler(LocalHandler):
+    def stems_sent(self) -> list[str]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= 5_000_000:
+            raise ValueError("unknown photos")
+        stems = json.loads(self.rfile.read(length))
+        if not (isinstance(stems, list) and stems and all(isinstance(stem, str) for stem in stems)):
+            raise ValueError("unknown photos")
+        return stems
+
     def send_zip(self, parts):
         """Made while it is sent: hundreds of photos don't fit in the memory, and the download shows at once."""
         first = next(parts)  # an error up to here can still be told
@@ -483,8 +522,10 @@ class Handler(LocalHandler):
                     Image.open(io.BytesIO(data), formats=photos.FORMATS).load()
                 except Exception:  # Pillow raises many kinds
                     raise ValueError("this file is damaged or not a photo") from None
-                original = store_upload(name, data)
-                self.send_json(run_enhance(original, query))
+                if query.get("split") == "1":  # the page then asks for them one by one
+                    self.send_json({"items": [describe(path) for path in store_prints(name, data)]})
+                else:
+                    self.send_json(run_enhance(store_upload(name, data), query))
             elif path == "/api/process":
                 length = int(self.headers.get("Content-Length", "0"))
                 if length > 5_000_000:
@@ -508,13 +549,10 @@ class Handler(LocalHandler):
                     delete_all(query["all"])
                     self.send_json({"items": list_items()} | settings_status())
                 else:
-                    length = int(self.headers.get("Content-Length", "0"))
-                    if not 0 < length <= 5_000_000:
-                        raise ValueError("unknown photos")
-                    stems = json.loads(self.rfile.read(length))
-                    if not (isinstance(stems, list) and stems and all(isinstance(stem, str) for stem in stems)):
-                        raise ValueError("unknown photos")
-                    self.send_json({"deletion": delete_photos(stems)})
+                    self.send_json({"deletion": delete_photos(self.stems_sent())})
+            elif path == "/api/ready":
+                set_ready(self.stems_sent(), query.get("on") == "1")
+                self.send_json({})
             elif path == "/api/restore":
                 with processing_lock:
                     complete = deleting.restore(ORIGINALS, RESULTS, query.get("deletion", ""))

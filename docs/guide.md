@@ -4,6 +4,7 @@ How to use every part of [Picture Minute](../README.md).
 
 - [First start](#first-start)
 - [Taking the photos](#taking-the-photos)
+- [Scanning several prints at once](#scanning-several-prints-at-once)
 - [Looking at the results](#looking-at-the-results)
 - [Tools](#tools): [rotate](#rotate), [crop](#crop), [erase](#erase), [scratches](#scratches), [faces](#faces), [colour](#colour), [adjust](#adjust), [undo](#undo-and-redo)
 - [Captions and years](#captions-and-years)
@@ -28,6 +29,17 @@ The other tools each need a model too. Download the ones you want in [Settings](
 
 Photograph the prints in daylight, without flash. Leave a little of the album page around each one: its edges are easier to find then.
 HEIC (iPhone and Samsung), JPG, PNG, TIFF, BMP and WebP files work, up to 100 MB each. Raw files (DNG) don't.
+
+## Scanning several prints at once
+
+Lay as many prints on the scanner as fit, with a gap of about half a centimetre between them. They don't have to be perfectly straight. Tick
+**Several prints on one scan** in the box where you drop the photos, then drop the scans. Every print becomes a photo of its own: `scan.jpg` becomes
+`scan_1`, `scan_2` and so on, row by row.
+
+- Prints that touch are told apart only if their edges are not in line, so a gap is safer. The background must have one colour: if the prints have white borders, a dark sheet on top of them helps.
+- The corners that were found count as set by hand, so the card says *cropped by hand*. If they are a little off, correct them with [Crop](#crop).
+- If fewer than two prints are found, the scan is handled like any other photo.
+- The app keeps the prints, not the whole scan, so keep your own scan file if you need it.
 
 ## Looking at the results
 
@@ -132,7 +144,7 @@ To give several photos the same date, see [Many photos](#many-photos).
 The search above the photos looks in the file names, captions and years. Accents and capitals don't matter, and `1974 balaton` finds the photos
 that have both.
 
-Tick the box on the photos you want to edit together, or press **Choose all**, which takes only the photos the search shows.
+Tick the box on the photos you want to edit together, or press **Choose all**, which takes only the photos you see: those on this tab that the search shows.
 Your choice stays when you search for something else, so it can be collected in several steps. The bar at the bottom has the tools:
 
 ![Two chosen photos, and the bar with the tools for them](images/many.jpg)
@@ -142,6 +154,12 @@ Your choice stays when you search for something else, so it can be collected in 
 - **Detect frame** looks for the edges of the print again, instead of the corners you set by hand.
 - **Date** gives them the same date.
 - **Download** makes a [ZIP](#downloading), and **Delete** can be undone in one step.
+
+### Done photos
+
+When a photo needs nothing more, press **More → Done** on its card, or **Done** beside the large photo or in the bar at the bottom. It moves from the
+**To do** tab to the **Done** tab, and **Not done** brings it back. New photos arrive on **To do**, so **Choose all** there leaves the done ones
+alone. Changing tabs clears your choice. The album and **Download all** have the photos of both tabs. To have the button on every card, choose it in [Settings](#settings).
 
 Turn photos on their own cards: they rarely lie the same way.
 

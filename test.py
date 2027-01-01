@@ -75,6 +75,40 @@ _, info = E.enhance(photo, Recorder(), edits={"corners": corners.tolist()})
 assert info["cropped"] and seen[0].shape == (600, 800, 3), seen[0].shape
 assert seen[0][5:-5, 5:-5].min() > 60
 
+# prints on a scan: slightly turned ones too, row by row, without the lid; white parts don't cut one in two, dust is left out
+def scan_of_prints(lid: int) -> np.ndarray:
+    scan = np.random.default_rng(1).normal(lid, 1.5, (1754, 1240, 3)).clip(0, 255).astype(np.uint8)
+    for n, (centre, angle) in enumerate([((320, 330), 3), ((900, 300), -4), ((330, 1000), 0), ((900, 1040), 8)]):
+        box = cv2.boxPoints((centre, (420, 560), angle)).astype(np.int32)
+        cv2.fillConvexPoly(scan, box, (60, 90 + 30 * n, 140))
+    cv2.line(scan, (100, 800), (560, 1200), (lid, lid, lid), 40)  # as white as the lid, right across the third print
+    scan[1600:1606, 600:606] = 128
+    return scan
+
+
+for lid in 250, 12:
+    quads = cropping.find_prints(scan_of_prints(lid))
+    centres = np.array([quad.mean(axis=0) for quad in quads])
+    assert len(quads) == 4 and np.abs(centres - [(320, 330), (900, 300), (330, 1000), (900, 1040)]).max() < 4, centres
+    for quad in quads:
+        assert np.allclose(sorted((np.linalg.norm(quad[1] - quad[0]), np.linalg.norm(quad[2] - quad[1]))), (420, 560), atol=6), quad
+        assert cv2.contourArea(quad.astype(np.float32), oriented=True) > 0  # not mirrored
+assert cropping.find_prints(np.full((1754, 1240, 3), 250, np.uint8)) == []
+# a bluish lid that is not the same everywhere, and white paper along the edges of the glass
+scan = np.empty((1754, 1240, 3), np.uint8)
+scan[:] = (251, 250, 246)
+scan[:, 560:620] = (251, 251, 249)
+for y, x in (0, 0), (0, 680), (920, 0), (920, 680):
+    scan[y:y + 834, x:x + 560] = (244, 250, 250)
+    scan[y + 60:y + 774, x + 60:x + 500] = (60, 90, 120)
+assert len(cropping.find_prints(scan)) == 4
+# prints of different heights that touch, at the edge of the glass, with its shadow running on below them
+scan = np.full((1754, 1240, 3), 250, np.uint8)
+scan[:, :8] = 60
+scan[:600, :400], scan[:450, 400:900] = (150, 190, 205), (60, 90, 120)
+quads = cropping.find_prints(scan)
+assert np.allclose([quad.mean(axis=0) for quad in quads], [(200, 300), (650, 225)], atol=6), quads
+
 # edits survive on disk and win over the automatic rotation; accented names work
 with tempfile.TemporaryDirectory() as tmp:
     app.ORIGINALS, app.RESULTS = Path(tmp) / "in", Path(tmp) / "out"
@@ -179,6 +213,21 @@ with tempfile.TemporaryDirectory() as tmp:
     (app.ORIGINALS / "a.png").write_bytes(b"4")  # copied into the folder by hand
     assert {i["stem"] for i in app.list_items()} == {"a.heic", "a.png", "a_2", "a_3"}
     assert app.original_by_stem("a.png").name == "a.png"
+
+    # every print of a scan is an original of its own; the same scan again makes no copies and keeps the edits
+    ok, scan = cv2.imencode(".png", scan_of_prints(250))
+    prints = app.store_prints("scan.png", scan.tobytes())
+    assert [p.name for p in prints] == [f"scan_{n}.png" for n in range(1, 5)] and not (app.ORIGINALS / "scan.png").exists()
+    for path in prints:
+        app.corners_from({"corners": ",".join(str(v) for xy in photos.load_edits(path)["corners"] for v in xy)})
+        cut = E.crop(photos.load_raw(path)[0], photos.load_edits(path)["corners"])[0]
+        assert cut[:, [0, -1]].max() < 200 and np.allclose(cut.shape[:2], (560, 420), atol=8) or path == prints[2], path
+    photos.save_edits(prints[0], photos.load_edits(prints[0]) | {"caption": "Anna"})
+    assert app.store_prints("scan.png", scan.tobytes()) == prints and photos.load_edits(prints[0])["caption"] == "Anna"
+    ok, single = cv2.imencode(".png", np.full((300, 400, 3), 250, np.uint8))
+    assert [p.name for p in app.store_prints("one.png", single.tobytes())] == ["one.png"]
+    for path in [*prints, app.ORIGINALS / "one.png"]:
+        path.unlink()
 
     # colour profiles are honoured (sRGB changes nothing, a damaged one is ignored)
     # and dates survive while the rest of the EXIF does not

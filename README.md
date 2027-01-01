@@ -11,6 +11,7 @@ Lay the family album on the table, photograph the pages with your phone, and dro
 For every photo, by itself:
 
 - **Crops** the print out of the shot and corrects the perspective
+- **Cuts a scan apart** if you tell it that there are several prints on it
 - **Turns it upright**, when the faces in it make clear which way is up
 - **Restores the colours**: faded tones, red or magenta cast; grey and sepia prints become clean black and white
 - **Cleans it up** gently: contrast, noise and sharpness, keeping some of the photo's own grain

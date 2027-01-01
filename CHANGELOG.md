@@ -2,6 +2,12 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.1.0 – 2027-01-01
+
+- **Scan several prints at once.** Tick **Several prints on one scan** before you drop the scans: every print is cut out and becomes a photo of its own. Leave a small gap between the prints on the scanner.
+- **Mark photos as done.** They move to a tab of their own, so **Choose all** takes only the photos you still work on.
+- **Crop**, **Erase** and **Faces** no longer process the photo again if you changed nothing.
+
 ## 2.0.0 – 2026-12-25
 
 **The first public version.** Picture Minute turns phone photos of old paper prints into clean, straight, colourful pictures. It is free, and everything runs on your own computer.

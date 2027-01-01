@@ -214,7 +214,7 @@ body:has(.card) .drop .private { margin-left: auto; }
   box-shadow: 0 0 0 1px var(--line), 0 8px 32px rgb(0 0 0 / .25);
 }
 #batch span { color: var(--muted); font-size: .8125rem; }
-#batch .actions { flex-basis: 100%; grid-template-columns: repeat(10, minmax(80px, 1fr)); margin: 0 0 0 -8px; }
+#batch .actions { flex-basis: 100%; grid-template-columns: repeat(11, minmax(76px, 1fr)); margin: 0 0 0 -8px; }
 body.choosing { padding-bottom: 150px; }
 html:has(.choosing) { scroll-padding-bottom: 170px; }
 #toastText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

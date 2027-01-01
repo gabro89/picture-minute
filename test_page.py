@@ -136,6 +136,18 @@ def test_dropped_photo_is_enhanced(empty, folder):
     assert (app.RESULTS / "nagyi képe.jpg").exists()
 
 
+def test_scan_with_several_prints(empty):
+    scan = np.full((1400, 2400, 3), 250, np.uint8)
+    for n in range(2):
+        scan[300:1100, 200 + 1100 * n:1100 + 1100 * n] = print_on_page(n)[50:850, 150:1050]
+    empty.locator("#split").check()
+    empty.set_input_files("#fileInput", {"name": "scan.png", "mimeType": "image/png", "buffer": cv2.imencode(".png", scan)[1].tobytes()})
+    expect(empty.locator(".card .photo")).to_have_count(2)
+    expect(empty.locator(".card .name")).to_have_text(["scan_1.png", "scan_2.png"])
+    expect(empty.locator("#status")).to_have_text("Done: 2 photos processed.")
+    assert sorted(p.name for p in app.RESULTS.iterdir()) == ["scan_1.jpg", "scan_2.jpg"]
+
+
 def test_drop_area_is_small_with_photos(shown):
     assert 140 < shown.locator("#drop").bounding_box()["height"] < 150  # small, but easy to hit
     expect(shown.locator("#pickBtn")).to_be_visible()
@@ -335,6 +347,51 @@ def test_crop_by_hand(shown):
     shown.keyboard.press("Escape")
     expect(corner).to_be_hidden()
     expect(tools.get_by_role("button", name="Crop", exact=True)).to_be_focused()
+
+
+def test_nothing_changed_nothing_processed(shown, monkeypatch):
+    app.run_enhance(app.ORIGINALS / "bela.jpg", {"corners": "0.1,0.1,0.9,0.1,0.9,0.9,0.1,0.9"})
+    shown.reload()
+    monkeypatch.setattr(app, "run_enhance", lambda *args: pytest.fail("processed"))
+    requests = []
+    shown.on("request", lambda request: requests.append(request.url))
+    for name in "anna", "bela":  # cut by itself, and by hand
+        card(shown, name).locator("[data-act=crop]").click()
+        expect(shown.locator("#cropSave")).to_be_enabled()
+        shown.locator("#cropSave").click()
+        expect(shown.locator("#viewer")).to_be_hidden()
+        expect(card(shown, name).locator(".work")).to_have_count(0)
+    assert not [url for url in requests if "/api/process" in url]
+
+
+def test_done_photos_have_their_own_tab(shown):
+    cards, (todo, ready) = shown.locator(".card:visible"), (shown.locator(f"#tabs [data-tab={name}]") for name in ("todo", "ready"))
+    expect(todo).to_have_text("To do 3")
+    in_menu(card(shown), "Done").click()
+    expect(cards).to_have_count(2)
+    expect(ready).to_have_text("Done 1")
+    expect(todo).to_be_focused()
+    shown.locator("#chooseAll").click()
+    expect(shown.locator("#batchCount")).to_have_text("2 photos chosen")  # not the done one
+    tick(shown, "bela")
+    card(shown, "cili").locator(".choose input").uncheck()
+    batch(shown, "Done").click()
+    expect(shown.locator("#batch")).to_be_hidden()
+    expect(ready).to_have_text("Done 2")
+    shown.wait_for_function("fetch('/api/items').then((r) => r.json()).then(({ items }) => items.filter((item) => item.edits.ready).length === 2)")
+    shown.reload()
+    expect(cards).to_have_count(1)
+    ready.click()
+    expect(cards).to_have_count(2)
+    shown.locator("#chooseAll").click()
+    batch(shown, "Not done").click()
+    expect(todo).to_have_text("To do 3")
+    shown.wait_for_function("fetch('/api/items').then((r) => r.json()).then(({ items }) => !items.some((item) => item.edits.ready))")
+    # new photos are shown, whichever tab is open
+    shown.set_input_files("#fileInput", {"name": "new.png", "mimeType": "image/png", "buffer": cv2.imencode(".png", print_on_page(5))[1].tobytes()})
+    expect(todo).to_have_attribute("aria-pressed", "true")
+    expect(cards).to_have_count(4)
+    expect(card(shown, "new").locator(".info")).to_contain_text("cropped")
 
 
 def test_erase(shown, monkeypatch):
@@ -772,7 +829,7 @@ def test_more_tools_on_a_card(shown, browser_name):
     assert len(set(shown.evaluate(tops))) == 1  # one row
     menu, more = shown.locator("#more"), card(shown).locator("[data-act=more]")
     in_menu(card(shown), "Rotate left")
-    expect(menu.get_by_role("button")).to_have_text(["Rotate left", "Erase", "Scratches", "Faces", "Redo", "Download", "Delete"])
+    expect(menu.get_by_role("button")).to_have_text(["Rotate left", "Erase", "Scratches", "Faces", "Redo", "Download", "Done", "Delete"])
     box = menu.bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 700 and box["x"] >= 0
     # from the button into the menu; Safari on a Mac steps to buttons only with Option
@@ -805,7 +862,7 @@ def test_choose_the_tools_on_the_cards(shown):
     shown.reload()
     expect(tools).to_have_text(["Crop", "Erase", "Adjust", "Delete", "More"])  # always in the same order
     in_menu(card(shown), "Rotate right")
-    expect(shown.locator("#more").get_by_role("button")).to_have_text(["Rotate left", "Rotate right", "Scratches", "Faces", "Colour", "Redo", "Download"])
+    expect(shown.locator("#more").get_by_role("button")).to_have_text(["Rotate left", "Rotate right", "Scratches", "Faces", "Colour", "Redo", "Download", "Done"])
     shown.keyboard.press("Escape")
     card(shown).locator("[data-act=delete]").click()
     expect(shown.locator("#confirm")).to_be_visible()
