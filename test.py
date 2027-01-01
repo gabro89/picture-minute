@@ -393,8 +393,8 @@ with tempfile.TemporaryDirectory() as tmp:
     def people_in(data):
         xmp = Image.open(io.BytesIO(data)).info.get("xmp") or b"<none/>"
         return [item.text for item in ElementTree.fromstring(xmp).iter("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}li")]
-    app.set_fact("p", "people", ["somebody else"])
-    app.set_fact("p", "people", names)  # replaced, not added
+    app.set_people("p", ["somebody else"])
+    app.set_people("p", names)  # replaced, not added
     for _ in range(2):  # both when written into the finished file and when the photo is processed again
         assert people_in((app.RESULTS / "p.jpg").read_bytes()) == names * 2  # as people and as keywords
         assert caption.encode() in (app.RESULTS / "p.jpg").read_bytes()
@@ -405,7 +405,27 @@ with tempfile.TemporaryDirectory() as tmp:
     app.run_enhance(original, {"auto": "1"})
     assert f"{caption}\nElső sor\nmásodik <ő>".encode() in (app.RESULTS / "p.jpg").read_bytes()
     app.set_fact("p", "story", "")
-    app.set_fact("p", "people", [])
+    where = lambda: [(p["name"], round(p["x"], 2), round(p["y"], 2)) for p in photos.load_edits(original).get("places", [])]
+    app.set_people("p", names, app.places_from('[{"name": "Őrsi Ödön", "x": 0.25, "y": 0.1, "r": 0.1}, {"name": "nobody", "x": 0, "y": 0, "r": 0.1}]', names))
+    assert where() == [("Őrsi Ödön", 0.25, 0.1)]
+    app.set_people("p", ["Kiss & <Nagy>", "Őrsi Ödön?"])  # a corrected name keeps its place
+    app.rotate_result("p", 90)
+    assert where() == [("Őrsi Ödön?", 0.9, 0.25)]
+    region = ElementTree.fromstring(Image.open(app.RESULTS / "p.jpg").info["xmp"]).find(".//{http://www.metadataworkinggroup.com/schemas/regions/}Area")
+    assert abs(float(region.get("{http://ns.adobe.com/xmp/sType/Area#}x")) - 0.9) < 0.01, region.attrib  # in the file as well
+    app.run_enhance(original, {"corners": "0,0,1,0,1,1,0,1"})
+    app.set_people("p", names, [{"name": names[0], "x": 0.5, "y": 0.5, "r": 0.1}])
+    app.run_enhance(original, {"corners": "0.5,0,1,0,1,1,0.5,1"})
+    app.run_enhance(original, {"corners": "0,0,1,0,1,1,0,1"})
+    assert where() == [(names[0], 0.5, 0.5)]  # cut and back
+    app.run_enhance(original, {"auto": "1"})
+    for bad in "x", '[{"name": "a"}]', '[{"name": "a", "x": NaN, "y": 0, "r": 1}]':
+        try:
+            app.places_from(bad, ["a"])
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    app.set_people("p", [])
     assert people_in((app.RESULTS / "p.jpg").read_bytes()) == [] and "people" not in photos.load_edits(original)
     app.set_fact("p", "caption", "")
     assert photos.load_edits(original) == {"date": "1974"} and caption.encode() not in (app.RESULTS / "p.jpg").read_bytes()

@@ -2,6 +2,10 @@
 
 From 2.0.0 on, every version is a `vX.Y.Z` tag with a GitHub release, created automatically from its section below.
 
+## 2.4.0 – 2027-01-01
+
+- **Who is where**: the button below the names shows the photo with the faces it found. Click one and write who it is; a name can be marked as not sure, and gets a question mark. The places are saved in the picture file too, where programs such as digiKam and Lightroom find them, and they follow when you crop or rotate the photo later.
+
 ## 2.3.0 – 2027-01-01
 
 - **The story of a photo**: a field for longer text below the caption, the names and the year. It is saved in the picture file as well, under the caption, and the search looks in it.

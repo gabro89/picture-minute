@@ -986,6 +986,107 @@ async function saveFact(item, key, field, text) {
     note.textContent = t(`Not saved: ${err.message}.`);
   }
 }
+// Who is where: numbers on the photo, from left to right, and the faces that were found but have no name yet.
+// A name that ends in ? is a guess.
+let whoItem = null, whoFaces = [], whoAt = null;
+const sure = (name) => name.replace(/[\s?]+$/, "");
+const whoPlaces = () => whoItem.edits.places ?? [];
+const sameFace = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * whoItem.size[1] / whoItem.size[0]) < Math.max(a.r, b.r);
+
+function drawWho() {
+  const inside = whoPlaces().filter(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1).sort((a, b) => a.x - b.x);
+  const open = whoFaces.filter((face) => !whoPlaces().some((place) => sameFace(place, face)));
+  if (whoAt && ![...inside, ...open].includes(whoAt)) open.push(whoAt);
+  const mark = (place, text) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", () => askWho(place));
+    return button;
+  };
+  $("whoMarks").replaceChildren(...[...inside, ...open].map((place, i) => {
+    const button = mark(place, place.name ? i + 1 : "?");
+    button.setAttribute("aria-label", place.name ?? t("Who is it?"));
+    button.title = place.name ?? t("Who is it?");
+    button.setAttribute("aria-pressed", place === whoAt);
+    button.classList.toggle("open", !place.name);
+    button.style.left = `${place.x * 100}%`;
+    button.style.top = `min(${(place.y + place.r * whoItem.size[0] / whoItem.size[1]) * 100}%, 100% - 30px)`;  // below the face, which has to be seen
+    return button;
+  }));
+  $("whoList").replaceChildren(...inside.map((place) => {
+    const row = document.createElement("li");
+    row.translate = false;
+    row.append(mark(place, place.name));
+    return row;
+  }));
+}
+
+function askWho(place) {
+  whoAt = place;
+  $("whoForm").hidden = !place;
+  $("whoNote").textContent = "";
+  drawWho();
+  if (!place) return;
+  $("whoName").value = sure(place.name ?? "");
+  $("whoUnsure").checked = place.name?.endsWith("?") ?? false;
+  $("whoRemove").hidden = !place.name;
+  const names = new Set([...items.values()].flatMap((item) => item.edits?.people ?? []).map(sure));
+  $("whoKnown").replaceChildren(...[...names].sort((a, b) => a.localeCompare(b)).map((name) => new Option("", name)));
+  const img = $("whoImg"), side = place.r * 2.8 * img.naturalWidth, face = $("whoFace").getContext("2d");
+  face.clearRect(0, 0, 120, 120);
+  face.drawImage(img, place.x * img.naturalWidth - side / 2, place.y * img.naturalHeight - side / 2, side, side, 0, 0, 120, 120);
+  $("whoName").focus();
+}
+
+async function saveWho(name) {  // "" takes the mark off; the name stays among the people
+  const item = whoItem, old = whoAt.name;
+  const other = (text) => sure(text) !== sure(name || " ");  // everybody is in the photo once
+  let people = item.edits.people ?? [];
+  if (name) {
+    const at = people.findIndex((known) => known === old || !other(known));
+    people = at < 0 ? [...people, name] : people.map((known, i) => i === at ? name : known).filter((known, i) => i === at || other(known));
+  }
+  const places = whoPlaces().filter((place) => place !== whoAt && (!name || other(place.name)));
+  if (name) places.push({ name, x: whoAt.x, y: whoAt.y, r: whoAt.r });
+  try {
+    upsert(await api(`/api/places?${new URLSearchParams({ stem: item.stem, names: people.join(","), places: JSON.stringify(places) })}`), { error: null });
+    if (viewerItem === item) $("people").value = factsSent.people = factText(item, "people");
+    refreshAlbum();
+    askWho(null);
+    $("whoClose").focus();
+  } catch (err) { $("whoNote").textContent = t(`Not saved: ${err.message}.`); }
+}
+
+$("whoBtn").addEventListener("click", async () => {
+  const item = viewerItem;
+  saveFacts();
+  await savingFacts;  // names that were just typed
+  if (viewerItem !== item || !item.done || item.typed?.people !== undefined) return;
+  whoItem = item;
+  whoFaces = [];
+  $("whoImg").src = imgUrl("result", item);
+  askWho(null);
+  openDialog($("who"), $("whoBtn"));
+  const { faces } = await api(`/api/faces?stem=${encodeURIComponent(item.stem)}`, { method: "GET" }).catch(() => ({ faces: [] }));
+  if (whoItem !== item) return;
+  whoFaces = faces;
+  drawWho();
+});
+$("whoImg").addEventListener("click", (e) => {
+  const box = e.target.getBoundingClientRect();
+  const here = { x: (e.clientX - box.x) / box.width, y: (e.clientY - box.y) / box.height, r: 0 };
+  askWho([...whoPlaces(), ...whoFaces].find((face) => sameFace(face, here)) ?? { ...here, r: .04 });
+});
+$("whoForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = sure($("whoName").value.replace(/,/g, " ").replace(/\s+/g, " ").trim());
+  if (name) saveWho(name + ($("whoUnsure").checked ? "?" : ""));
+});
+$("whoRemove").addEventListener("click", () => saveWho(""));
+$("whoCancel").addEventListener("click", () => askWho(null));
+$("whoClose").addEventListener("click", () => $("who").close());
+
 $("captionForm").addEventListener("change", saveFacts);
 $("captionForm").addEventListener("submit", (e) => {
   e.preventDefault();

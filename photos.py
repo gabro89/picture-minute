@@ -69,16 +69,28 @@ def photo_exif(path: Path) -> Image.Exif:
     return dates
 
 
-def photo_xmp(path: Path) -> bytes:
-    """The names of the people, in the field for them and as keywords, which more programs show; EXIF has no place for them."""
-    if not (people := load_edits(path).get("people")):
+def photo_xmp(path: Path, size: tuple[int, int]) -> bytes:
+    """The names of the people, in the field for them and as keywords, which more programs show; EXIF has no place for them.
+    Who is where goes into the regions of the Metadata Working Group, as fractions of the finished photo; size: its width and height."""
+    edits = load_edits(path)
+    if not (people := edits.get("people")):
         return b""
+    regions = "".join(
+        f'<rdf:li rdf:parseType="Resource"><mwg-rs:Area stArea:x="{place["x"]}" stArea:y="{place["y"]}" stArea:w="{2 * place["r"]:.5f}"'
+        f' stArea:h="{2 * place["r"] * size[0] / size[1]:.5f}" stArea:unit="normalized"/><mwg-rs:Name>{escape(place["name"])}</mwg-rs:Name>'
+        '<mwg-rs:Type>Face</mwg-rs:Type></rdf:li>'
+        for place in edits.get("places", []) if 0 <= place["x"] <= 1 and 0 <= place["y"] <= 1)  # the rest was cut off
+    if regions:
+        regions = (f'<mwg-rs:Regions rdf:parseType="Resource"><mwg-rs:AppliedToDimensions stDim:w="{size[0]}" stDim:h="{size[1]}" stDim:unit="pixel"/>'
+                   f"<mwg-rs:RegionList><rdf:Bag>{regions}</rdf:Bag></mwg-rs:RegionList></mwg-rs:Regions>")
     names = "".join(f"<rdf:li>{escape(name)}</rdf:li>" for name in people)
     return ('<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/">'
             '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""'
-            ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'
+            ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"'
+            ' xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/" xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#"'
+            ' xmlns:stDim="http://ns.adobe.com/xap/1.0/sType/Dimensions#">'
             f"<dc:subject><rdf:Bag>{names}</rdf:Bag></dc:subject>"
-            f"<Iptc4xmpExt:PersonInImage><rdf:Bag>{names}</rdf:Bag></Iptc4xmpExt:PersonInImage>"
+            f"<Iptc4xmpExt:PersonInImage><rdf:Bag>{names}</rdf:Bag></Iptc4xmpExt:PersonInImage>{regions}"
             '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>').encode()
 
 
@@ -90,8 +102,10 @@ def update_exif(result: Path, original: Path) -> None:
         if not data.startswith((b"Exif\0\0", XMP), start + 4):
             kept += data[start:end]
         start = end
+    with Image.open(io.BytesIO(data), formats=FORMATS) as picture:
+        size = picture.size
     facts = b"".join(b"\xff\xe1" + (len(block) + 2).to_bytes(2, "big") + block
-                     for block in (photo_exif(original).tobytes(), XMP + photo_xmp(original)) if block != XMP)
+                     for block in (photo_exif(original).tobytes(), XMP + photo_xmp(original, size)) if block != XMP)
     temp = result.with_name(result.name + ".tmp")
     temp.write_bytes(data[:2] + facts + kept + data[start:])
     changed = result.stat().st_mtime_ns
@@ -125,7 +139,7 @@ def save_image(bgr: np.ndarray, path: Path, original: Path | None = None, info: 
     temp = path.with_name(path.name + ".tmp")
     Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).save(
         temp, Image.registered_extensions()[path.suffix.lower()], quality=95, subsampling=0,
-        **({"exif": photo_exif(original), "xmp": photo_xmp(original)} if original else {}), **({"comment": json.dumps(info)} if info else {}))
+        **({"exif": photo_exif(original), "xmp": photo_xmp(original, bgr.shape[1::-1])} if original else {}), **({"comment": json.dumps(info)} if info else {}))
     replace_file(temp, path)
 
 
@@ -147,7 +161,7 @@ def load_edits(photo: Path) -> dict:
     erase: brush strokes [{r, points}] as fractions of the original (r: of its width);
     faces: strength of the face sharpening, 0..1; tone: [brightness, warmth, contrast], each -100..100;
     date: when the photo was taken, "1974", "1974-06" or "1974-06-15"; caption: text;
-    people: names of who is in the photo; story: longer text, with line breaks;
+    people: names of who is in the photo; places: where they are, [{name, x, y, r}] as fractions of the finished photo (r: of its width); story: longer text, with line breaks;
     ready: the user needs nothing more done to it
     """
     path = edits_path(photo)

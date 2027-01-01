@@ -151,6 +151,17 @@ def people_from(text: str) -> list[str]:
     return names
 
 
+def places_from(text: str, people: list[str]) -> list[dict]:
+    """Where these people are: [{name, x, y, r}], see photos.load_edits."""
+    try:
+        places = [{"name": str(p["name"]), **{key: round(float(p[key]), 5) for key in "xyr"}} for p in json.loads(text)]
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("invalid places") from None
+    if len(places) > 60 or not all(abs(p["x"]) < 1000 and abs(p["y"]) < 1000 and 0 < p["r"] < 1000 for p in places):  # far outside after a tight crop; NaN is refused
+        raise ValueError("invalid places")
+    return [p for p in places if p["name"] in people]
+
+
 def strokes_from(body: dict) -> list:
     """Brush strokes [{r, points: [[x, y], ...]}] as fractions of the result."""
     try:
@@ -348,6 +359,7 @@ def run_enhance(original: Path, query: dict | None = None,
     """Re-render from the original; edits in the query are added to the saved ones.
     strokes replace the saved eraser strokes."""
     query = query or {}
+    shown = RESULTS / (photos.result_stem(original) + ".jpg")
     corners, tone = corners_from(query), tone_from(query)
     faces = int(query.get("faces", "0"))  # percent
     if not 0 <= faces <= 100:
@@ -357,8 +369,12 @@ def run_enhance(original: Path, query: dict | None = None,
     RESULTS.mkdir(parents=True, exist_ok=True)
     with processing_lock:
         edits = photos.load_edits(original)
+        before = None
+        if edits.get("places") and shown.exists():  # they have to move with a new crop or rotation
+            result = photos.load_image(shown)
+            before = E.to_result(original, result, edits)[0], result.shape
         if query.get("auto") == "1":  # these are facts about the photo, not corrections
-            edits = {key: edits[key] for key in ("date", "caption", "people", "story", "ready") if key in edits}
+            edits = {key: edits[key] for key in ("date", "caption", "people", "places", "story", "ready") if key in edits}
         edits.pop(query.get("undo"), None)
         if corners is not None:
             edits["corners"] = corners.tolist()
@@ -381,8 +397,19 @@ def run_enhance(original: Path, query: dict | None = None,
                 E.process_file(original, RESULTS, tools.face_orienter(), edits=edits)
         except progress.Cancelled:  # nothing was saved: the photo is as it was
             return describe(original) | {"cancelled": True}
+        if before:
+            result = photos.load_image(shown)
+            matrix = E.to_result(original, result, edits)[0] @ np.linalg.inv(before[0])
+            edits["places"] = moved_places(edits["places"], matrix, before[1], result.shape)
         photos.save_edits(original, edits)
+        if before:
+            photos.update_exif(shown, original)
     return describe(original)
+
+
+def moved_places(places: list[dict], matrix: np.ndarray, source: tuple, target: tuple) -> list[dict]:
+    circles = E.move_strokes([{"r": p["r"], "points": [[p["x"], p["y"]]]} for p in places], matrix, source, target)
+    return [{"name": p["name"], "x": c["points"][0][0], "y": c["points"][0][1], "r": c["r"]} for p, c in zip(places, circles)]
 
 
 def rotate_result(stem: str, degrees: int) -> dict:
@@ -396,18 +423,39 @@ def rotate_result(stem: str, degrees: int) -> dict:
         edits["rotation"] = (edits["rotation"] + degrees) % 360
         with Image.open(path, formats=photos.FORMATS) as picture:
             info = photos.info_in(picture)
-        photos.save_image(E.rotate(image, degrees % 360), path, original, info)
+        turned = E.rotate(image, degrees % 360)
+        if edits.get("places"):
+            edits["places"] = moved_places(edits["places"], E.rotation_matrix(image.shape, degrees), image.shape, turned.shape)
+        photos.save_image(turned, path, original, info)
         photos.save_edits(original, edits)
+        if edits.get("places"):
+            photos.update_exif(path, original)
     return describe(original)
 
 
-def set_fact(stem: str, key: str, value: str | list[str]) -> dict:
-    """key: date, caption, people or story; an empty value removes it."""
+def set_fact(stem: str, key: str, value: str) -> dict:
+    """key: date, caption or story; an empty value removes it."""
     path, original = result_by_stem(stem), original_by_stem(stem)
     with processing_lock:
         edits = photos.load_edits(original)
         edits.pop(key, None)
         photos.save_edits(original, edits | ({key: value} if value else {}))
+        photos.update_exif(path, original)
+    return describe(original)
+
+
+def set_people(stem: str, people: list[str], places: list[dict] | None = None) -> dict:
+    """places: None keeps where they are, also of the one whose name was corrected."""
+    path, original = result_by_stem(stem), original_by_stem(stem)
+    with processing_lock:
+        edits = photos.load_edits(original)
+        if places is None:
+            before = edits.get("people", [])
+            gone, new = [n for n in before if n not in people], [n for n in people if n not in before]
+            renamed = dict(zip(gone, new)) if len(gone) == len(new) == 1 else {}
+            places = [p | {"name": name} for p in edits.get("places", []) if (name := renamed.get(p["name"], p["name"])) in people]
+        edits = {key: value for key, value in edits.items() if key not in ("people", "places")}
+        photos.save_edits(original, edits | ({"people": people} if people else {}) | ({"places": places} if places else {}))
         photos.update_exif(path, original)
     return describe(original)
 
@@ -483,6 +531,9 @@ class Handler(LocalHandler):
                 self.send_json({"corners": auto_corners(query.get("stem", ""))})
             elif path == "/api/strokes":
                 self.send_json({"strokes": saved_strokes(query.get("stem", ""))})
+            elif path == "/api/faces":
+                with processing_lock:  # the detector can do one photo at a time
+                    self.send_json({"faces": tools.find_faces(photos.load_image(result_by_stem(query.get("stem", ""))))})
             elif path == "/api/scratches":
                 self.send_json({"strokes": found_scratches(query.get("stem", ""))})
             elif path.startswith("/img/"):
@@ -559,7 +610,10 @@ class Handler(LocalHandler):
                     raise ValueError("the story is too long")
                 self.send_json(set_fact(query.get("stem", ""), "story", story))
             elif path == "/api/people":
-                self.send_json(set_fact(query.get("stem", ""), "people", people_from(query.get("names", ""))))
+                self.send_json(set_people(query.get("stem", ""), people_from(query.get("names", ""))))
+            elif path == "/api/places":
+                people = people_from(query.get("names", ""))
+                self.send_json(set_people(query.get("stem", ""), people, places_from(query.get("places", ""), people)))
             elif path == "/api/delete":
                 if query.get("all"):
                     delete_all(query["all"])

@@ -541,6 +541,31 @@ def test_caption_and_year(shown):
     assert "Őrsi <b>Anna</b> & co".encode() in (app.RESULTS / "anna.jpg").read_bytes()
 
 
+def test_who_is_where(shown, monkeypatch):
+    monkeypatch.setattr(app.tools, "find_faces", lambda bgr: [{"x": .7, "y": .3, "r": .05}, {"x": .2, "y": .4, "r": .05}])
+    card(shown).locator(".facts").click()
+    shown.locator("#people").fill("Péter, Anna")
+    shown.locator("#whoBtn").click()
+    marks, name = shown.locator("#whoMarks button"), shown.locator("#whoName")
+    expect(marks).to_have_text(["?", "?"])
+    marks.first.click()
+    name.fill("Anna")
+    shown.locator("#whoUnsure").check()
+    name.press("Enter")
+    expect(marks).to_have_text(["1", "?"])
+    shown.locator("#whoImg").click(position={"x": 30, "y": 30})  # where no face was found
+    name.fill("Őrsi Ödön")
+    name.press("Enter")
+    expect(shown.locator("#whoList li")).to_have_text(["Őrsi Ödön", "Anna?"])
+    expect(shown.locator("#people")).to_have_value("Péter, Anna?, Őrsi Ödön")
+    marks.first.click()
+    shown.locator("#whoRemove").click()
+    expect(shown.locator("#whoList li")).to_have_text(["Anna?"])
+    shown.locator("#whoClose").click()
+    edits = app.photos.load_edits(app.ORIGINALS / "anna.jpg")
+    assert edits["people"] == ["Péter", "Anna?", "Őrsi Ödön"] and edits["places"] == [{"name": "Anna?", "x": .7, "y": .3, "r": .05}]
+
+
 def test_caption_is_saved_when_the_photo_is_closed(shown):
     card(shown).locator(".facts").click()
     shown.locator("#caption").press_sequentially("Anna")

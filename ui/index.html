@@ -95,6 +95,25 @@
   </div>
 </dialog>
 
+<dialog id="who" aria-labelledby="whoTitle">
+  <div class="viewer-bar"><strong id="whoTitle">Who is where</strong><button type="button" id="whoClose">Close</button></div>
+  <div id="whoBody">
+    <div><div id="whoStage"><img id="whoImg" alt="Enhanced photo" draggable="false"><div id="whoMarks"></div></div></div>
+    <div>
+      <p>Click a face and write who it is. If a face has no mark, click it all the same.</p>
+      <form id="whoForm" hidden>
+        <canvas id="whoFace" width="120" height="120" aria-hidden="true"></canvas>
+        <input id="whoName" maxlength="78" list="whoKnown" autocomplete="off" aria-label="Name" placeholder="Name" required>
+        <datalist id="whoKnown"></datalist>
+        <label class="check"><input type="checkbox" id="whoUnsure"> Not sure</label>
+        <div class="controls"><button class="primary">Save</button><button type="button" id="whoCancel">Cancel</button><button type="button" id="whoRemove">Remove the mark</button></div>
+      </form>
+      <p id="whoNote" class="err" role="alert"></p>
+      <ol id="whoList"></ol>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="viewer" aria-labelledby="viewerName">
   <div class="viewer-bar">
     <strong id="viewerName"></strong>
@@ -137,6 +156,7 @@
       <form id="captionForm">
         <input id="caption" maxlength="200" autocomplete="off" aria-label="Caption" placeholder="Where was it, what happened?">
         <input id="people" maxlength="5000" autocomplete="off" aria-label="People" placeholder="Who is in it? Anna, Peter" title="Write a comma between the names.">
+        <button type="button" id="whoBtn">Who is where</button>
         <input id="takenText" maxlength="20" autocomplete="off" aria-label="Year or date" placeholder="Year, e.g. 1974" title="A guess is fine too, and the year is enough.">
         <textarea id="story" rows="3" maxlength="2000" aria-label="Story" placeholder="What is its story?"></textarea>
         <button hidden></button><!-- with several fields, Enter needs a submit button -->

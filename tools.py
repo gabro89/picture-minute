@@ -208,6 +208,16 @@ def walk(left: set) -> list:
     return path[:end]
 
 
+def find_faces(bgr: np.ndarray) -> list[dict]:
+    """Circles around the faces, as fractions of the photo (r: of its width)."""
+    if (detector := face_orienter()) is None:
+        return []
+    faces, scale = detector.detect(bgr, WORK_SIZE)
+    height, width = bgr.shape[:2]
+    return [{"x": round(float(x + w / 2) / scale / width, 5), "y": round(float(y + h / 2) / scale / height, 5),
+             "r": round(float(max(w, h)) / 2 / scale / width, 5)} for x, y, w, h in faces[:, :4]]
+
+
 # where GFPGAN expects the eyes, nose and mouth corners in its 512x512 picture
 FACE_POINTS = np.float32([[193, 240], [319, 240], [257, 314], [201, 371], [313, 371]])
 MIN_FACE_SCALE = 0.5  # a face this much larger than the model's picture has more detail than it can give back

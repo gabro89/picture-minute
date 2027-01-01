@@ -132,6 +132,8 @@ The row with the pencil, under the photo's name, opens the photo with four field
 
 - **Caption:** where it was, and what happened. Up to 200 characters.
 - **People:** who is in the photo, with commas between the names.
+- **Who is where**, below the names: shows the faces found in the photo. Click one and write who it is. If you only have a guess, tick **Not sure**: the name gets a question mark.
+  The marks are not drawn on the finished picture, but they are saved in the file, and follow if you crop or rotate the photo later.
 - **Story:** anything worth telling, up to 2,000 characters. In the finished picture it comes after the caption.
 - **Year:** when it was taken. A guess will do, and `1974`, `1974-06` and `1974-06-15` all work.
 
